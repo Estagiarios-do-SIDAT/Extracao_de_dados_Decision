@@ -4,7 +4,7 @@ Repositório com consultas SQL, documentações e planilhas de validação usada
 
 O objetivo do projeto é manter, em um só lugar, as consultas usadas na apuração dos indicadores, a explicação das regras aplicadas e os arquivos de conferência contra os relatórios recebidos.
 
-Este repositório atende **somente a Decision**. COI e A2B/Protect4 têm repositórios próprios (`Extracao_de_dados_COI` e `Extracao_de_dados_A2B`) e nada deles vive aqui. A antiga pasta `Queries`, onde os três núcleos conviviam, **não é mais fonte operacional** — desde 2026-09-18 a fonte oficial da Decision é este repositório.
+Este repositório atende **somente a Decision**. COI e Protect4 têm repositórios próprios (`Extracao_de_dados_COI` e `Extracao_de_dados_A2B`) e nada deles vive aqui. A antiga pasta `Queries`, onde os três núcleos conviviam, **não é mais fonte operacional** — desde 2026-09-18 a fonte oficial da Decision é este repositório.
 
 ## Estrutura do repositório
 
@@ -24,7 +24,7 @@ Este repositório atende **somente a Decision**. COI e A2B/Protect4 têm reposit
 │   └── feriados.ps1                        leitura e validação do arquivo (uso interno)
 ├── docs/
 │   ├── faia-farc-calculation.md            como cada coluna é calculada
-│   └── feriados.txt                        calendário de feriados e pontos facultativos (igual na Virtual TI, Decision e A2B)
+│   └── feriados.txt                        calendário de feriados e pontos facultativos (igual na Virtual TI, Decision e Protect4)
 ├── analysis/
 │   └── planilhas de comparação por ciclo de validação
 ├── logs/
@@ -46,7 +46,7 @@ Este repositório atende **somente a Decision**. COI e A2B/Protect4 têm reposit
 
 O **FAIA** mede o prazo de **primeiro atendimento**.
 
-Em termos práticos, a consulta identifica quando o chamado passou para o fornecedor e quando ocorreu o primeiro andamento do atendimento. Depois compara esse tempo com a meta definida para a severidade do chamado.
+Em termos práticos, a consulta identifica quando o chamado passou para o fornecedor e quando ocorreu o primeiro andamento do atendimento. Desde 2026-12-08, o tempo em "Agendado" nesse intervalo é descontado (o agendamento não é tratado como início do atendimento). Depois compara esse tempo com a meta definida para a severidade do chamado.
 
 Quando o tempo passa da meta, a consulta calcula:
 
@@ -58,7 +58,7 @@ Quando o tempo passa da meta, a consulta calcula:
 
 O **FARC** mede o prazo de **atendimento/resolução**.
 
-A consulta calcula o tempo considerado válido para o atendimento do chamado e compara esse total com a meta aplicável. Contam só os status ativos ("Em andamento", "Aberto, aguarda atendimento" e "Reaberto") em posse da Decision; a ida para homologação (gravada como `ST` ou `RE`) e o registro da solução (`SOLN`) param o relógio. As regras estão em [`docs/faia-farc-calculation.md`](docs/faia-farc-calculation.md). Quando há extrapolação, calcula:
+A consulta calcula o tempo considerado válido para o atendimento do chamado e compara esse total com a meta aplicável. Contam só os status ativos ("Em andamento", "Aberto, aguarda atendimento" e "Reaberto") em posse da Decision; a ida para homologação (gravada como `ST` ou `RE`) e o registro da solução (`SOLN`, desde 2026-12-08 só quando o evento seguinte comprova a mudança de status) param o relógio. As regras estão em [`docs/faia-farc-calculation.md`](docs/faia-farc-calculation.md). Quando há extrapolação, calcula:
 
 - tempo excedido;
 - `nHR_FARC`;
@@ -98,7 +98,7 @@ A documentação fica em `docs/` (regras e cálculo) e em `powerbi/` (painel):
 | Documento | O que explica |
 |---|---|
 | [`docs/faia-farc-calculation.md`](docs/faia-farc-calculation.md) | Como cada coluna é calculada, em linguagem simples |
-| [`docs/feriados.txt`](docs/feriados.txt) | O calendário de feriados e pontos facultativos do TCU, em texto simples (`DD-MM` fixos, `DD-MM-AAAA` por ano), igual na Virtual TI, Decision e A2B |
+| [`docs/feriados.txt`](docs/feriados.txt) | O calendário de feriados e pontos facultativos do TCU, em texto simples (`DD-MM` fixos, `DD-MM-AAAA` por ano), igual na Virtual TI, Decision e Protect4 |
 | [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md) | A versão do painel: arquitetura, janela móvel, manutenção de cobertura e de feriados, desempenho e as particularidades da coluna `Data de Encerramento Decision` |
 | [`powerbi/documentacao-powerbi-decision.html`](powerbi/documentacao-powerbi-decision.html) | A mesma documentação do painel, em HTML, para exibir no visual **HTML Content** do Power BI. Deriva de `powerbi-query.md` e não pode contradizê-lo |
 
@@ -184,7 +184,7 @@ O histórico do projeto fica em
 [`project-context/DECISION-HISTORICO-CONTEXTO-MESTRE.md`](project-context/DECISION-HISTORICO-CONTEXTO-MESTRE.md).
 
 - Ele é **append-only**: cada intervenção vira uma seção nova, e seções antigas não são reescritas.
-- Trabalhos da Decision atualizam **somente** este histórico. COI e A2B mantêm o seu, nos respectivos repositórios.
+- Trabalhos da Decision atualizam **somente** este histórico. COI e Protect4 mantêm o seu, nos respectivos repositórios.
 - As seções anteriores à separação dos repositórios foram herdadas do documento compartilhado da época de `Queries` e contêm registros de COI e Protect4. Elas são mantidas como **legado histórico**, sem reescrita. Caminhos citados nelas (`decision/…`, `docs/project-context/`, …) descrevem a estrutura da época.
 - O arquivo se chamava `FAIA-FARC-HISTORICO-CONTEXTO-MESTRE.md`, nome herdado do documento compartilhado; foi renomeado em 2026-09-18.
 - Os comentários de cabeçalho das consultas ainda citam `decision/queries/…`. Não foram alterados para que os SQL continuem byte a byte iguais aos publicados; hoje esses arquivos ficam em `queries/` e `powerbi/`.

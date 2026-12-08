@@ -338,7 +338,7 @@ VALUES
 --
 -- A lista de feriados NAO fica mais neste arquivo. Ela vem do arquivo de
 -- feriados (docs/feriados.txt; no Power BI, a copia no SharePoint), o mesmo
--- calendario do TCU para Virtual TI, Decision e A2B, pelo parametro @Feriados
+-- calendario do TCU para Virtual TI, Decision e Protect4, pelo parametro @Feriados
 -- (JSON):
 --   [{"data":"12-25","descricao":"Natal"},{"data":"2026-04-03","descricao":"..."}]
 --   MM-DD      = feriado fixo, vale todo ano;
@@ -2978,6 +2978,233 @@ CREATE UNIQUE CLUSTERED INDEX IX_Duracoes_DEC_persid
     ON #Duracoes_DEC(persid);
 
 --------------------------------------------------------------------------------
+-- [8.9.9] Eventos de status para o Agendado do primeiro atendimento e para o
+--         SOLN com evidencia (2026-12-08)
+--
+-- #StatusTextoDEC: eventos de status dos chamados do escopo, com o mesmo
+-- conjunto e a mesma ordem do motor [9.2]: ST, RO (reabertura) e RE com
+-- transicao textual; no mesmo segundo o SOLN vem antes (ordem_evento 1 x 2) e,
+-- dentro da ordem, vale act_log.id. Origem e destino lidos do texto padrao
+-- "Status alterado de 'X' para 'Y'" (description + action_desc, como em [9.2]).
+--
+-- #SolnPausaDEC - SOLN com evidencia (regra da Protect4, commit f400bdd,
+-- adaptada): o SDM pode mudar o status no SOLN sem gravar ST. O SOLN so vale
+-- como passagem para status nao ativo quando o PROXIMO evento de status prova a
+-- mudanca: ida para 'Reaberto' (o trecho SOLN -> reabertura e periodo
+-- resolvido, orientacao do gerente de 2026-10-06) ou evento que SAI de um
+-- status nao ativo (origem diferente de 'Em andamento', 'Aberto, aguarda
+-- atendimento' e 'Reaberto'). SOLN sem nenhum evento de status depois dele
+-- tambem pausa: o SDM nao gravou outra transicao, entao foi o proprio SOLN que
+-- encerrou o atendimento. So o SOLN seguido de evento que sai de status ATIVO
+-- (o analista registrou a solucao e continuou trabalhando) nao pausa. Usado em [9.2]; os marcos
+-- de encerramento ([7], [8.2], [8.3]) continuam usando todo SOLN, como antes.
+--
+-- #AgendadoFAIA_DEC - trechos em 'Agendado' entre a Data Abertura (entrada na
+-- Decision) e a Data Captura, descontados do Tempo Primeiro Atendimento em
+-- [8.10]. Linha de status do chamado: na abertura vale a origem do primeiro
+-- evento (chamado que ja chega agendado, pelo COI ou por outro grupo); cada
+-- evento passa a valer o destino; o SOLN com evidencia vale a origem do evento
+-- seguinte. Sao disjuntos (uma so linha do tempo) e recortados em
+-- [Data Abertura, Data Captura]: o agendamento nunca vira captura, so tem a
+-- duracao descontada.
+--------------------------------------------------------------------------------
+IF OBJECT_ID('tempdb..#StatusTextoDEC') IS NOT NULL DROP TABLE #StatusTextoDEC;
+
+SELECT
+    b.id,
+    al.system_time AS evento_epoch,
+    CONVERT(tinyint, CASE WHEN al.[type] = 'SOLN' THEN 1 ELSE 2 END) AS ordem_evento,
+    al.id AS log_id,
+    CONVERT(bit, CASE WHEN al.[type] = 'SOLN' THEN 1 ELSE 0 END) AS eh_soln,
+    CONVERT(bit, CASE
+        WHEN txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%para ''Reaberto''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%to ''Reopened''%'
+            THEN 1 ELSE 0 END) AS reabertura,
+    CONVERT(bit, CASE
+        WHEN txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%alterado de ''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%changed from ''%'
+            THEN 1 ELSE 0 END) AS tem_origem,
+    CONVERT(bit, CASE
+        WHEN txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%de ''Em andamento''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%from ''In Progress''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%de ''Aberto, aguarda atendimento''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%from ''Open''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%de ''Reaberto''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%from ''Reopened''%'
+            THEN 1 ELSE 0 END) AS origem_ativa,
+    CONVERT(bit, CASE
+        WHEN txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%de ''Agendado''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%from ''Scheduled''%'
+            THEN 1 ELSE 0 END) AS origem_agendado,
+    CONVERT(bit, CASE
+        WHEN txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%para ''Agendado''%'
+          OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%to ''Scheduled''%'
+            THEN 1 ELSE 0 END) AS destino_agendado
+INTO #StatusTextoDEC
+FROM #BaseEscopoFARC_DEC AS b
+JOIN dbo.act_log AS al
+    ON al.call_req_id = b.persid
+CROSS APPLY (
+    SELECT texto_log =
+        CONVERT(nvarchar(max), ISNULL(al.description, N'')) + N' ' +
+        CONVERT(nvarchar(max), ISNULL(al.action_desc,  N''))
+) AS txt
+WHERE al.system_time IS NOT NULL
+  AND al.system_time >= b.open_date
+  AND (b.close_date IS NULL OR al.system_time <= b.close_date)
+  AND (   al.[type] IN ('ST', 'RO', 'SOLN')
+       OR (al.[type] = 'RE'
+           AND (   txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%alterado de ''%'' para ''%'
+                OR txt.texto_log COLLATE Latin1_General_CI_AI LIKE N'%changed from ''%'' to ''%')));
+
+CREATE CLUSTERED INDEX IX_StatusTextoDEC
+    ON #StatusTextoDEC(id, evento_epoch, ordem_evento, log_id);
+
+IF OBJECT_ID('tempdb..#SolnPausaDEC') IS NOT NULL DROP TABLE #SolnPausaDEC;
+
+SELECT
+    s.id,
+    s.evento_epoch,
+    s.log_id,
+    ISNULL(pr.origem_agendado, 0) AS agendado
+INTO #SolnPausaDEC
+FROM #StatusTextoDEC AS s
+OUTER APPLY (
+    SELECT TOP (1) 1 AS existe, p.reabertura, p.tem_origem, p.origem_ativa, p.origem_agendado
+    FROM #StatusTextoDEC AS p
+    WHERE p.id = s.id
+      AND p.eh_soln = 0
+      AND (p.evento_epoch > s.evento_epoch
+           OR (p.evento_epoch = s.evento_epoch AND p.ordem_evento > s.ordem_evento))
+    ORDER BY p.evento_epoch, p.ordem_evento, p.log_id
+) AS pr
+WHERE s.eh_soln = 1
+  AND (   pr.existe IS NULL
+       OR pr.reabertura = 1
+       OR (pr.tem_origem = 1 AND pr.origem_ativa = 0));
+
+CREATE CLUSTERED INDEX IX_SolnPausaDEC ON #SolnPausaDEC(id, evento_epoch);
+
+IF OBJECT_ID('tempdb..#AgendadoFAIA_DEC') IS NOT NULL DROP TABLE #AgendadoFAIA_DEC;
+
+;WITH Linha AS (
+    -- Abertura: vale a origem do primeiro evento de status do chamado.
+    SELECT
+        b.id,
+        b.open_date AS evento_epoch,
+        CONVERT(tinyint, 0) AS ordem_evento,
+        CONVERT(int, 0) AS log_id,
+        CONVERT(int, ISNULL(pe.origem_agendado, 0)) AS agendado
+    FROM #BaseEscopoFAIA_DEC AS b
+    OUTER APPLY (
+        SELECT TOP (1) s.origem_agendado
+        FROM #StatusTextoDEC AS s
+        WHERE s.id = b.id
+          AND s.eh_soln = 0
+        ORDER BY s.evento_epoch, s.ordem_evento, s.log_id
+    ) AS pe
+    UNION ALL
+    SELECT s.id, s.evento_epoch, s.ordem_evento, s.log_id, CONVERT(int, s.destino_agendado)
+    FROM #StatusTextoDEC AS s
+    JOIN #BaseEscopoFAIA_DEC AS b
+        ON b.id = s.id
+    WHERE s.eh_soln = 0
+    UNION ALL
+    SELECT sp.id, sp.evento_epoch, CONVERT(tinyint, 1), sp.log_id, CONVERT(int, sp.agendado)
+    FROM #SolnPausaDEC AS sp
+    JOIN #BaseEscopoFAIA_DEC AS b
+        ON b.id = sp.id
+),
+Trecho AS (
+    SELECT
+        l.id,
+        l.evento_epoch AS ini_epoch,
+        LEAD(l.evento_epoch) OVER (
+            PARTITION BY l.id
+            ORDER BY l.evento_epoch, l.ordem_evento, l.log_id
+        ) AS fim_epoch,
+        l.agendado
+    FROM Linha AS l
+)
+SELECT
+    t.id,
+    lim.ini_br,
+    lim.fim_br
+INTO #AgendadoFAIA_DEC
+FROM Trecho AS t
+JOIN #BaseEscopoFAIA_DEC AS b
+    ON b.id = t.id
+CROSS APPLY (
+    SELECT
+        ini_br = CASE WHEN DATEADD(HOUR, -@HorasBrasilParaUTC, DATEADD(SECOND, t.ini_epoch, @Epoch)) > b.data_abertura_br
+                      THEN DATEADD(HOUR, -@HorasBrasilParaUTC, DATEADD(SECOND, t.ini_epoch, @Epoch))
+                      ELSE b.data_abertura_br END,
+        fim_br = CASE WHEN t.fim_epoch IS NOT NULL
+                       AND DATEADD(HOUR, -@HorasBrasilParaUTC, DATEADD(SECOND, t.fim_epoch, @Epoch)) < b.data_captura_br
+                      THEN DATEADD(HOUR, -@HorasBrasilParaUTC, DATEADD(SECOND, t.fim_epoch, @Epoch))
+                      ELSE b.data_captura_br END
+) AS lim
+WHERE t.agendado = 1
+  AND b.data_abertura_br IS NOT NULL
+  AND b.data_captura_br IS NOT NULL
+  AND lim.fim_br > lim.ini_br;
+
+-- Duracao do Agendado por chamado, nos dois calendarios do primeiro
+-- atendimento, com o mesmo corte por dia de [8.10]: corrido (24x7, sem
+-- desconto de feriado) e comercial (seg-sex 08:00-20:00, fora de feriados e
+-- pontos facultativos). Como os trechos estao dentro de [Data Abertura, Data
+-- Captura] e nao se sobrepoem, o desconto nunca passa do tempo apurado.
+IF OBJECT_ID('tempdb..#AgendadoFAIASeg_DEC') IS NOT NULL DROP TABLE #AgendadoFAIASeg_DEC;
+
+SELECT
+    ag.id,
+    SUM(CASE WHEN jc.fim_calc > jc.ini_calc THEN DATEDIFF(SECOND, jc.ini_calc, jc.fim_calc) ELSE 0 END) AS seg_corrido,
+    SUM(CASE
+        WHEN cal.eh_feriado_ou_facultativo = 1 THEN 0
+        WHEN cal.eh_dia_util = 0              THEN 0
+        WHEN jh.fim_calc > jh.ini_calc THEN DATEDIFF(SECOND, jh.ini_calc, jh.fim_calc)
+        ELSE 0
+    END) AS seg_comercial
+INTO #AgendadoFAIASeg_DEC
+FROM #AgendadoFAIA_DEC AS ag
+JOIN #Nums_DEC AS n
+    ON n.n <= DATEDIFF(DAY, CAST(ag.ini_br AS date), CAST(ag.fim_br AS date))
+CROSS APPLY (
+    SELECT
+        dt_date = DATEADD(DAY, n.n, CAST(ag.ini_br AS date)),
+        mes_dia = RIGHT(CONVERT(char(10), DATEADD(DAY, n.n, CAST(ag.ini_br AS date)), 120), 5)
+) AS d
+CROSS APPLY (
+    SELECT
+        eh_feriado_ou_facultativo = CASE
+            WHEN EXISTS (SELECT 1 FROM #FeriadosFixos_DEC fx WHERE fx.mes_dia = d.mes_dia)
+              OR EXISTS (SELECT 1 FROM #FeriadosPorData_DEC fd WHERE fd.data = d.dt_date)
+            THEN 1 ELSE 0
+        END,
+        eh_dia_util = CASE
+            WHEN DATEDIFF(DAY, '19000101', d.dt_date) % 7 BETWEEN 0 AND 4
+            THEN 1 ELSE 0
+        END
+) AS cal
+CROSS APPLY (
+    SELECT
+        ini_calc = CASE WHEN ag.ini_br > CAST(d.dt_date AS datetime2(0))
+                        THEN ag.ini_br ELSE CAST(d.dt_date AS datetime2(0)) END,
+        fim_calc = CASE WHEN ag.fim_br < DATEADD(DAY, 1, CAST(d.dt_date AS datetime2(0)))
+                        THEN ag.fim_br ELSE DATEADD(DAY, 1, CAST(d.dt_date AS datetime2(0))) END
+) AS jc
+CROSS APPLY (
+    SELECT
+        ini_calc = CASE WHEN ag.ini_br > DATEADD(HOUR, @HoraInicioComercial, CAST(d.dt_date AS datetime2(0)))
+                        THEN ag.ini_br ELSE DATEADD(HOUR, @HoraInicioComercial, CAST(d.dt_date AS datetime2(0))) END,
+        fim_calc = CASE WHEN ag.fim_br < DATEADD(HOUR, @HoraFimComercial, CAST(d.dt_date AS datetime2(0)))
+                        THEN ag.fim_br ELSE DATEADD(HOUR, @HoraFimComercial, CAST(d.dt_date AS datetime2(0))) END
+) AS jh
+GROUP BY ag.id;
+
+CREATE UNIQUE CLUSTERED INDEX IX_AgendadoFAIASeg_DEC ON #AgendadoFAIASeg_DEC(id);
+
+--------------------------------------------------------------------------------
 -- [8.10] Calculo FAIA por chamado (valores numericos; a formatacao fica no
 --        SELECT consolidado de [10])
 --
@@ -3162,6 +3389,36 @@ LEFT JOIN #EncerramentoRE_DEC AS edre
     ON edre.persid = c.persid;
 
 CREATE UNIQUE CLUSTERED INDEX IX_CalcFAIA_DEC_id ON #CalcFAIA_DEC(id);
+
+-- Agendado (2026-12-08): a duracao dos trechos em 'Agendado' entre a Data
+-- Abertura e a Data Captura ([8.9.9]) sai do Tempo Primeiro Atendimento, no
+-- mesmo calendario do chamado (corrido ou comercial), e o excedente e refeito.
+-- A Data Captura nao muda. Aplicado depois do calculo, numa passada propria,
+-- para nao alterar o plano do bloco acima. O piso 0 so atua quando o tempo ja
+-- era zerado pela regra de rotina aberta em feriado; nos demais casos os
+-- trechos estao dentro de [Data Abertura, Data Captura] e o desconto nunca
+-- passa do tempo apurado.
+UPDATE c
+SET tempo_primeiro_seg = x.novo_seg,
+    primeiro_excedido_seg = CASE
+        WHEN c.meta_inicio_seg IS NULL THEN NULL
+        WHEN x.novo_seg > c.meta_inicio_seg THEN x.novo_seg - c.meta_inicio_seg
+        ELSE 0
+    END
+FROM #CalcFAIA_DEC AS c
+JOIN #AgendadoFAIASeg_DEC AS agd
+    ON agd.id = c.id
+CROSS APPLY (
+    SELECT novo_seg = CASE
+        WHEN c.tempo_primeiro_seg - CASE c.tipo_inicio WHEN 'CORRIDA' THEN agd.seg_corrido
+                                                       WHEN 'COMERCIAL' THEN agd.seg_comercial
+                                                       ELSE 0 END < 0 THEN 0
+        ELSE c.tempo_primeiro_seg - CASE c.tipo_inicio WHEN 'CORRIDA' THEN agd.seg_corrido
+                                                       WHEN 'COMERCIAL' THEN agd.seg_comercial
+                                                       ELSE 0 END
+    END
+) AS x
+WHERE c.tempo_primeiro_seg IS NOT NULL;
 
 --------------------------------------------------------------------------------
 -- [9] MOTORES DO FARC - Tempo de Atendimento
@@ -3453,7 +3710,8 @@ UNION ALL
 
 -- SOLN (2026-10-06): a solucao registrada encerra o trecho ativo; o chamado fica
 -- parado ate o proximo evento de status (a reabertura volta a contar). No mesmo
--- segundo, o SOLN vem antes dos ST/RO (ordem_evento 1 x 2).
+-- segundo, o SOLN vem antes dos ST/RO (ordem_evento 1 x 2). Desde 2026-12-08 so
+-- fica o SOLN com evidencia: ver o DELETE logo abaixo.
 SELECT
     b.id,
     al.system_time AS evento_epoch,
@@ -3469,6 +3727,24 @@ WHERE al.system_time IS NOT NULL
   AND al.system_time >= b.inicio_contagem_epoch
   AND b.fechamento_decision_epoch IS NOT NULL
   AND al.system_time < b.fechamento_decision_epoch;
+
+-- SOLN com evidencia (2026-12-08, regra da Protect4 adaptada): sai da linha do
+-- tempo o SOLN sem evidencia de mudanca de status, isto e, o que nao esta em
+-- #SolnPausaDEC ([8.9.9]): o proximo evento de status sai de um status ATIVO
+-- (o analista registrou a solucao e continuou trabalhando). Pausa o SOLN sem
+-- evento de status depois, o seguido de reabertura e o seguido de evento que
+-- sai de status nao ativo. Feito num DELETE separado, e nao com JOIN no UNION
+-- acima: com a temporaria no UNION o SQL Server trocava o plano do bloco e a
+-- consulta passava de 1 min para mais de 25 min.
+DELETE s
+FROM #StatusEventosOrdemFARC_DEC AS s
+WHERE s.ordem_evento = 1
+  AND NOT EXISTS (
+      SELECT 1
+      FROM #SolnPausaDEC AS sp
+      WHERE sp.id = s.id
+        AND sp.log_id = s.log_id
+  );
 
 CREATE INDEX IX_StatusEventosOrdemFARC_DEC_id_time
     ON #StatusEventosOrdemFARC_DEC(id, evento_epoch, ordem_evento, log_id);

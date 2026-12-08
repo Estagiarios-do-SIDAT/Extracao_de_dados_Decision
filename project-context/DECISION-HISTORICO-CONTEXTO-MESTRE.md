@@ -25502,3 +25502,115 @@ Regressão (antes x depois, SQL oficial): 12 meses (08/10/2025 a 08/10/2026),
 diferenças. Os 10 chamados com empate na janela do Power BI ficam com os valores
 da ordem por `id` (1531508 = 43:42:18, 1647733 = 0:01:19, 1691109 = 0:38:28 e
 FARC 0,00), iguais em execuções repetidas e em janelas diferentes.
+
+## 87. 2026-12-08 — Agendado fora do primeiro atendimento, SOLN com evidência e Protect4
+
+### 87.1. Decisão vigente: `Agendado` não conta no FAIA
+
+Desde 2026-12-08 o `Tempo Primeiro Atendimento` desconta o tempo em "Agendado"
+entre a entrada na Decision (`Data Abertura`) e a `Data Captura`. O agendamento
+**não** é captura: a captura continua sendo o primeiro "Em andamento", com os
+fallbacks existentes, e o intervalo contínuo da entrada à captura continua
+sendo a base (regra própria da Decision).
+
+Base da decisão (investigação anterior, só leitura): nos 535 chamados dos
+relatórios originais do BO da Decision e da Protect4, nenhum tinha "Agendado"
+antes do primeiro atendimento; na Virtual TI, o relatório do fornecedor não
+contou o agendamento no 1647942. A regra vale nos três núcleos.
+
+Implementação (`queries/consulta_faia_farc.sql` e
+`queries/consulta_faia_farc_painel.sql`, bloco novo `[8.9.9]`):
+
+- `#StatusTextoDEC`: eventos `ST`, `RO`, `SOLN` e `RE` com transição, dos
+  chamados do escopo, na ordem do motor `[9.2]` (horário, `ordem_evento`,
+  `act_log.id`), com origem e destino lidos do texto "Status alterado de 'X'
+  para 'Y'";
+- `#AgendadoFAIA_DEC`: linha de status (na abertura, a origem do primeiro
+  evento: chamado que já chega agendado; depois, o destino de cada evento; o
+  `SOLN` com evidência vale a origem do evento seguinte), trechos em
+  "Agendado" recortados em [Data Abertura, Data Captura];
+- `#AgendadoFAIASeg_DEC`: duração por chamado nos dois calendários do FAIA
+  (corrido; comercial seg–sex 08–20 sem feriados e pontos facultativos), com o
+  mesmo corte por dia de `[8.10]`;
+- `UPDATE` em `#CalcFAIA_DEC` logo depois do `[8.10]`: `tempo_primeiro_seg`
+  menos o Agendado do calendário do chamado, nunca abaixo de zero, e
+  `primeiro_excedido_seg` recalculado. Chamado sem meta (`tempo_primeiro_seg`
+  vazio) não muda (ex.: 1635828).
+
+Os trechos saem de uma só linha do tempo e não se sobrepõem: nenhum desconto
+duplo.
+
+### 87.2. SOLN com evidência (regra f400bdd da Protect4, adaptada)
+
+No motor de status do FARC (`[9.2]`) o `SOLN` só vira passagem para status
+parado quando o **próximo** evento de status prova a mudança: nenhum evento
+depois, reabertura, ou evento que sai de status parado. `SOLN` seguido de
+evento que sai de status ativo não pausa. Sem exceção por chamado; terminal do
+FARC e marcos de encerramento (`[7]`, `[8.2]`, `[8.3]`) não mudam.
+`#SolnPausaDEC` (em `[8.9.9]`) guarda os `SOLN` que pausam; em `[9.2]` o
+`SOLN` continua entrando como antes e um `DELETE` logo depois tira os que não
+estão em `#SolnPausaDEC`.
+
+Desempenho: a primeira versão fazia o `JOIN` com `#SolnPausaDEC` dentro do
+`UNION ALL` de `[9.2]`. O SQL Server trocava o plano do bloco e a consulta
+passava de ~1 min para mais de 25 min (sem acesso a plano nem a DMVs; isolado
+por bisseção com marcadores `RAISERROR ... WITH NOWAIT`). Com o `UNION` original
+e o `DELETE` separado, 12 meses rodam em 49 s.
+
+População (histórico completo): 3844 `SOLN` no escopo, **todos** com
+evidência. A regra não muda nenhum tempo hoje; protege contra o padrão da
+Protect4 (`SOLN` que muda o status sem gravar `ST`).
+
+### 87.3. Regressão no SQL Server (`bdados-14r`/`mdb`, só leitura)
+
+Antes = `dea9ba8`; depois = versão final. Mesmo dia, mesmo `docs/feriados.txt`,
+SDM a SDM e coluna a coluna (`@CoberturaMeses` 12, 36 e 300).
+
+| Janela | Linhas | SDMs alterados | FAIA | FARC |
+|---|---|---|---|---|
+| 12 meses | 1501 | 0 | — | 0 |
+| 36 meses | 4030 | 12 | 12 (Agendado) | 0 |
+| histórico | 4481 | 24 | 24 (Agendado) | 0 |
+
+| SDM | Agendado descontado | Tempo PA antes → depois | Meta PA | FAIA |
+|---|---|---|---|---|
+| 1400493 | 07/02/2023 18:40 → 08/02 10:02 | 3:49:35 → 0:27:46 | Não Atende → Atende | 0,18 → 0 |
+| 1412859 | 7 trechos de 30/03 a 11/04/2023 (reagendamentos diários) | 117:00:25 → 17:15:26 | Não Atende | 11,50 → 1,53 |
+| 1413817 | 3 trechos de 04/04 a 09/04/2023 | 50:00:52 → 12:33:50 | Não Atende | 4,80 → 1,06 |
+| 1416441 | 14/04/2023 16:58 → 15/04 16:02 | 3:18:19 → 0:17:16 | Não Atende → Atende | 0,13 → 0 |
+| 1417627 | 19/04/2023 20:39 → 20/04 08:02 | 11:23:45 → 0:01:40 | Não Atende → Atende | 0,94 → 0 |
+| 1429821 | 13/06/2023 17:54 → 14/06 08:02 | 2:41:14 → 0:34:09 | Não Atende → Atende | 0,07 → 0 |
+| 1430560 | 16/06/2023 10:17 → 23/06 16:02 | 66:02:00 → 0:17:07 | Não Atende → Atende | 6,40 → 0 |
+| 1431452 | 20/06/2023 10:17 → 23/06 16:02 | 42:02:01 → 0:17:44 | Não Atende → Atende | 4,00 → 0 |
+| 1431757 | 21/06/2023 10:05 → 23/06 16:02 | 30:02:03 → 0:05:47 | Não Atende → Atende | 2,80 → 0 |
+| 1436801 | 10/07/2023 22:20 → 23:01 (chega agendado) | 0:40:33 → 0:00:00 | Atende | 0 |
+| 1437383 | 13/07/2023 06:28 → 08:02 | 0:02:00 → 0:00:00 | Atende | 0 |
+| 1448319 | 28/08/2023 15:48 → 29/08 08:02 | 16:18:32 → 0:04:47 | Não Atende → Atende | 1,43 → 0 |
+| 1450003 | 04/09/2023 18:49 → 05/09 08:02 | 13:13:11 → 0:00:43 | Não Atende → Atende | 1,12 → 0 |
+| 1460017 | 19/10/2023 19:52 → 20/10 08:02 | 12:10:47 → 0:00:58 | Não Atende → Atende | 1,02 → 0 |
+| 1514752 | 28/05/2024 10:41 → 10/06 15:33 | 231:37:10 → 118:44:50 | Não Atende | 21,96 → 10,67 |
+| 1530520 | 17/07/2024 15:11 → 29/07 16:01 | 96:54:56 → 0:05:26 | Não Atende → Atende | 9,49 → 0 |
+| 1530522 | 17/07/2024 15:09 → 29/07 16:01 | 96:55:06 → 0:03:47 | Não Atende → Atende | 9,49 → 0 |
+| 1556655 | 25/10/2024 11:01 → 20:01 | 9:01:30 → 0:02:32 | Não Atende → Atende | 0,70 → 0 |
+| 1556656 | 25/10/2024 11:19 → 20:01 | 8:53:47 → 0:13:06 | Não Atende → Atende | 0,69 → 0 |
+| 1588880 | 07/03/2025 11:52 → 20:01 | 8:16:03 → 0:08:55 | Não Atende → Atende | 0,63 → 0 |
+| 1588882 | 07/03/2025 11:53 → 20:01 | 8:13:23 → 0:06:59 | Não Atende → Atende | 0,62 → 0 |
+| 1635825 | 25/08/2025 16:54 → 27/08 11:00 | 18:06:44 → 0:01:18 | Não Atende → Atende | 1,61 → 0 |
+| 1635827 | 25/08/2025 16:57 → 27/08 11:09 | 18:14:25 → 0:02:18 | Não Atende → Atende | 1,62 → 0 |
+| 1647733 | 06/10/2025 18:48 → 12/10 08:01 (chega agendado) | 49:11:07 → 0:00:00 | Não Atende → Atende | 4,72 → 0 |
+
+Os 12 de 36 meses são os de 1448319 em diante. Demais colunas iguais em todos
+os chamados (FARC, `Tempo Total Decision`, `Tempo Suspenso`, datas).
+
+### 87.4. Protect4 e painel
+
+- O fornecedor antes chamado A2B passou a se chamar **Protect4** em todo texto
+  visível (comentários, documentação, ferramentas). O comentário do ciclo 24-24
+  em `consulta_faia_farc_painel.sql` passou a "regra da Protect4 (antiga A2B)".
+- Painel: fundos de página harmonizados com a identidade do painel do COI
+  (Figma, PNG 4x 5120×2880: `Início`, `Apuração`, `Documentação`), mesma
+  geometria; M da `Consulta` e HTML da `Documentacao` trocados pelos novos.
+- Arquivos: as duas consultas, `powerbi/consulta_faia_farc_power_bi.m`
+  (gerado), `docs/faia-farc-calculation.md` (seções 3 e 4), `README.md`,
+  `powerbi/documentacao-powerbi-decision.html`, `powerbi/powerbi-query.md`,
+  `support/consulta_logs_chamados_listados.sql` e `tools/*.ps1` (só o nome).

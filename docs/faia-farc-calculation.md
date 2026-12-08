@@ -107,6 +107,12 @@ calculado a partir dela.
 
 A contagem **não começa na abertura do chamado**, e sim quando ele entra na posse do grupo Fornecedores - Decision. Se ele já nasceu no grupo, aí sim vale a abertura.
 
+**`Agendado` não conta no primeiro atendimento (2026-12-08).** Do `Tempo Primeiro Atendimento` é descontado o tempo em que o chamado esteve em "Agendado" entre a entrada na Decision e a captura, medido com o mesmo calendário do FAIA (corrido em P1/P2; comercial, sem fim de semana, feriado e ponto facultativo, em P3 a P5). O agendamento **não** é a captura: a captura continua sendo o primeiro "Em andamento", com os mesmos fallbacks.
+
+- Cobre o chamado que chega agendado (origem do primeiro evento de status), o agendamento feito depois da entrada, pelo COI ou pela Decision, e vários agendamentos (cada trecho conta uma vez, porque saem de uma única linha do tempo de status).
+- Um `SOLN` só marca mudança de status quando há evidência (seção 4); se o evento seguinte sai de "Agendado", o trecho SOLN → evento também é descontado.
+- O desconto nunca deixa o tempo negativo. `Primeiro Atendimento Excedido`, `nHR_FAIA` e `FAIA` são recalculados sobre o tempo já descontado.
+
 ---
 
 ## 4. Colunas do FARC
@@ -121,7 +127,7 @@ A contagem **não começa na abertura do chamado**, e sim quando ele entra na po
 | `nHR_FARC` | Horas de atraso, proporcionais |
 | `FARC` | `nHR_FARC` × fator do contrato |
 
-O calendário depende da severidade: **P1 e P2 contam corrido** (24 h por dia, incluindo fim de semana e feriado); **P3, P4 e P5 contam comercial** (segunda a sexta, 08:00 às 20:00, sem feriados nem pontos facultativos do TCU). Os feriados vêm do arquivo de feriados ([feriados.txt](feriados.txt)), e não ficam no SQL: é o calendário do TCU, o mesmo da Virtual TI e da A2B, com os feriados nacionais fixos valendo todo ano e as datas móveis e pontos facultativos cadastrados por ano, conforme a Portaria do TCU.
+O calendário depende da severidade: **P1 e P2 contam corrido** (24 h por dia, incluindo fim de semana e feriado); **P3, P4 e P5 contam comercial** (segunda a sexta, 08:00 às 20:00, sem feriados nem pontos facultativos do TCU). Os feriados vêm do arquivo de feriados ([feriados.txt](feriados.txt)), e não ficam no SQL: é o calendário do TCU, o mesmo da Virtual TI e da Protect4, com os feriados nacionais fixos valendo todo ano e as datas móveis e pontos facultativos cadastrados por ano, conforme a Portaria do TCU.
 
 > **Correção (2026-10-08).** O motor de status do FARC (bloco `[9.2]` do SQL) excluía o dia de feriado ou ponto facultativo também na contagem corrida, ao contrário da regra acima. Agora a corrida conta as 24 h de todos os dias, inclusive feriado e ponto facultativo; só a comercial perde fim de semana, feriado e ponto facultativo. Mudam apenas o `Tempo de Atendimento` e, quando passa da meta, o excedido, o `nHR_FARC` e o `FARC` de chamados P1/P2 com tempo ativo em feriado. As rotinas mantêm a regra própria (rotina aberta em feriado ou ponto facultativo: tempo zero).
 
@@ -155,6 +161,17 @@ um chamado de "Atende" para "Não Atende"; até +56 h num único chamado).
 **Último ciclo.** O `Tempo de Atendimento` acompanha todos os ciclos de atuação da Decision. Sem reabertura, termina no primeiro `SOLN`, como sempre. Quando o chamado é reaberto depois desse encerramento, o terminal passa a ser o primeiro encerramento depois da **última** reabertura: um `SOLN` ou uma entrada em "Em homologação". Sem esse encerramento, vale a `Data Resolução`; sem ela, o fechamento.
 
 **SOLN → reabertura é pausa.** O `SOLN` encerra o trecho ativo, e o chamado fica parado até a reabertura (`RO`); "Reaberto" volta a contar. Exemplo: 1710057.
+
+**SOLN só pausa com evidência (2026-12-08, regra da Protect4 adaptada).** O SDM pode mudar o status no `SOLN` sem gravar a transição. O motor de status do FARC só trata o `SOLN` como passagem para status parado quando o **próximo** evento de status (ordem: horário, precedência `SOLN` antes de `ST`/`RO`/`RE`, `id` do `act_log`) prova a mudança:
+
+| Próximo evento de status | `SOLN` |
+|---|---|
+| nenhum até o fim | pausa (foi o próprio `SOLN` que levou à resolução) |
+| reabertura (`RO` ou destino "Reaberto") | pausa |
+| sai de um status parado (ex.: "de 'Agendado' para 'Em andamento'") | pausa |
+| sai de um status ativo ("Em andamento", "Aberto, aguarda atendimento", "Reaberto") | **não pausa**: o SDM prova que o status não mudou |
+
+Não há exceção por chamado. O terminal do FARC (primeiro `SOLN`, encerramento do último ciclo, `Data Resolução`) não muda: a regra só decide se o `SOLN` interrompe a contagem antes do terminal. Até 2026-12-07 todo `SOLN` pausava.
 
 | Instante | Evento | Conta? |
 |---|---|---|

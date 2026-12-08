@@ -642,7 +642,7 @@ pela equipe responsável quando a cobertura muda em definitivo.
 
 **Onde estão.** No **calendário** `feriados.txt`, e não no SQL: no SharePoint
 para o painel e em `docs/feriados.txt` para a consulta manual. É o calendário
-do TCU, o mesmo para Virtual TI, Decision e A2B (não há lista por projeto). Texto
+do TCU, o mesmo para Virtual TI, Decision e Protect4 (não há lista por projeto). Texto
 simples, em duas seções, uma data por linha; formato, cadastro de um ano novo
 e leitura pelo Power BI na [seção 14](#14-feriados-e-sharepoint):
 
@@ -710,7 +710,7 @@ precisa de cadastro.
 4. **Remover:** apague a linha da data.
 5. Salve. A próxima atualização do painel já usa a lista nova.
 6. Copie o mesmo arquivo para o `docs/feriados.txt` dos repositórios
-   Virtual TI, Decision e A2B e para `Documentos e Relatórios/feriados.txt`,
+   Virtual TI, Decision e Protect4 e para `Documentos e Relatórios/feriados.txt`,
    e rode `tools/verificar_feriados.ps1`; a consulta manual passa a usar a
    lista nova.
 
@@ -752,7 +752,7 @@ alcançado está cadastrado.
 ## 14. Feriados e SharePoint
 
 O calendário de feriados e pontos facultativos do TCU fica no arquivo
-`feriados.txt`, e não no SQL. É o mesmo para Virtual TI, Decision e A2B. Esta
+`feriados.txt`, e não no SQL. É o mesmo para Virtual TI, Decision e Protect4. Esta
 seção é a referência completa do arquivo e da leitura pelo Power BI; o próprio
 arquivo traz só um resumo de cinco linhas, para que as datas fiquem logo no
 início.
@@ -846,7 +846,7 @@ Ordem segura:
 
 1. Publicar nos repositórios os leitores que aceitam os dois formatos.
 2. A equipe responsável atualiza a consulta de cada painel (Virtual TI,
-   Decision e A2B) com o `.m` novo e confirma uma atualização bem-sucedida.
+   Decision e Protect4) com o `.m` novo e confirma uma atualização bem-sucedida.
 3. Só depois, substituir o `feriados.txt` do SharePoint pelo formato de duas
    seções.
 
@@ -859,7 +859,7 @@ atualização desse painel falharia com "seção desconhecida".
 | Cópia | Quem usa |
 |---|---|
 | SharePoint, site `EstgioSidatTCU`, biblioteca *Documentos Compartilhados*, pasta `Atividades Avulsas/Indicadores e Relatórios de Serviços/Documentos e Relatórios/` | **o Power BI** (os três relatórios) |
-| `docs/feriados.txt` dos repositórios Virtual TI, Decision e A2B | consultas executadas pelo repositório (`tools/executar_consulta.ps1`) e o verificador |
+| `docs/feriados.txt` dos repositórios Virtual TI, Decision e Protect4 | consultas executadas pelo repositório (`tools/executar_consulta.ps1`) e o verificador |
 | `Documentos e Relatórios/feriados.txt` (pasta de trabalho, fora do Git) | referência; conferida pelo verificador |
 
 As cópias do repositório e a de `Documentos e Relatórios` devem ser idênticas;
