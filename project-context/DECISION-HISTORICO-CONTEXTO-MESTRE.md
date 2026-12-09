@@ -25805,3 +25805,51 @@ seleciona. Ação e destino foram conferidos na configuração, não executados.
   desta etapa: `paineis-backup-2026-12-09c\pbip-antes\Decision\` e
   `paineis-backup-2026-12-09c\layouts-antes\Decision\`.
 - Nada publicado no Power BI Service nem trocado no SharePoint.
+
+## 91. 2026-12-09 (4ª) — Limpar filtros dentro do bloco Filtros (113 × 24)
+
+Etapa só visual. Nada mudou em SQL, `.m`, regras de FAIA, FARC, `Agendado` e
+`SOLN`, medidas, relações, filtros, ações ou dados. Nenhuma tabela foi
+atualizada.
+
+### 91.1. O que mudou
+
+- **Pílula dentro do bloco Filtros.** A pílula *Limpar filtros* da §90 saiu do
+  cabeçalho da página (x 1149, y 83, 119 × 31) e foi para o canto superior
+  direito do cartão Filtros, na mesma linha do título "Filtros" (x 561, y 138).
+  Para caber sem mexer nas segmentações, ficou menor: **113 × 24**.
+- **Mesmo tamanho nos quatro painéis.** O componente compartilhado
+  `COI/Botão Limpar filtro` (`134:993`) foi reduzido no Figma para 113 × 24
+  (largura fixa, conteúdo centralizado, padding 4/9, espaço 5, ícone 12 × 12,
+  DIN Medium 12 com altura de linha 14, raio 12, borda 1 px `#DCDCDC`). A
+  Virtual TI, o Protect4 e o COI usam a mesma instância, sem ajuste local.
+- **Filtros intocados**: caixa Período (Data inicial e Data final), Categoria,
+  Tipo, Severidade e Atende / Não Atende com a mesma posição e tamanho; menu
+  superior e documentação também sem mudança.
+- Figma: pílula `135:121` movida para dentro do grupo Filtros (`125:121`). PNG
+  4x (5120×2880) no fundo da Apuração e em `Painéis\Decision\Assets\Layouts\`.
+- Power BI: o botão transparente Limpar filtros foi para x 561, y 138,
+  113 × 24, com a mesma ação (indicador `aa9b8597649e2310b48d`).
+
+### 91.2. Verificação
+
+Fotografia do modelo comparada com a do PBIX da §90
+(`painel-decision-atualizado-2026-12-09-v3.pbix`): **79 de 79 itens iguais**,
+no projeto de trabalho e no PBIX novo reaberto. Tela da Apuração conferida:
+pílula dentro do cartão Filtros, sem sobreposição com os títulos das
+segmentações nem corte do texto; Período 09/12/2025 a 09/12/2026, 1500
+analisados, 6 excedidos no FAIA e 6 no FARC; a tela do PBIX reaberto é idêntica,
+pixel a pixel, à do projeto.
+
+Limitação: os botões não foram clicados (ver §90.2); ação conferida na
+configuração.
+
+### 91.3. Arquivos
+
+- Repositório: só este histórico.
+- PBIX novo (não versionado):
+  `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-09-v4.pbix`.
+  Os PBIX anteriores não foram alterados.
+- Cópias antes desta etapa: `paineis-backup-2026-12-09d\pbip-antes\Decision\`
+  e `paineis-backup-2026-12-09d\layouts-antes\Decision\`.
+- Nada publicado no Power BI Service nem trocado no SharePoint.
