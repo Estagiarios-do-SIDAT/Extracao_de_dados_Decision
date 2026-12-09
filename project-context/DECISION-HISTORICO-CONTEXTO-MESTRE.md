@@ -25745,3 +25745,63 @@ partição), colunas calculadas e relações.
   `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-09-v2.pbix`.
   O PBIX da manhã (`...-2026-12-09.pbix`) não foi sobrescrito.
 - Cópia do PBIP antes desta etapa: `paineis-backup-2026-12-09b\pbip-antes\Decision\`.
+
+## 90. 2026-12-09 (3ª) — Menu superior e Limpar filtros no modelo do COI
+
+Etapa só visual. Nada mudou em SQL, `.m`, regras de FAIA, FARC, `Agendado` e
+`SOLN`, medidas, relações, filtros ou dados. Nenhuma tabela foi atualizada.
+
+### 90.1. O que mudou
+
+- **Menu superior = o do COI.** As pílulas da §88 (larguras fixas Início 80,
+  Apuração 92, Documentação 112) deram lugar a instâncias do componente do COI
+  `COI/Navegação/Botão`, com as mesmas regras do menu do COI: altura 32, `y` 20,
+  espaço 6, raio 16, DIN Medium 12, largura = rótulo + ícone + 30, ativo
+  `#25247B` com texto branco, inativo branco com borda `#DCDCDC` e texto
+  `#3A3A3A`, fim em x 1270. Na Decision: Início 79 (x 987), Apuração 82
+  (x 1072), Documentação 110 (x 1160). Nomes de página sem mudança.
+- **Limpar filtros = o botão do COI.** O link com ícone de borracha no canto do
+  cartão Filtros (área clicável x 591, y 145, 84 × 12) foi trocado por uma
+  instância do componente `COI/Botão Limpar filtro`, cópia fiel da pílula
+  original do COI (branca, borda `#DCDCDC`, raio 16, ícone de borracha, DIN
+  Medium 12), com o texto *Limpar filtros*, 119 × 31. Como o cartão Filtros não
+  tem espaço livre ao lado das segmentações sem apertá-las, a pílula foi para o
+  canto superior direito do cabeçalho da página (x 1149, y 83), a mesma altura
+  em que o COI a mostra, e o cartão Filtros perdeu só o link. **A ação é a da
+  Decision**: o mesmo indicador de antes (`aa9b8597649e2310b48d`); nada do COI
+  foi copiado além da aparência.
+- **Filtros intocados**: caixa Período (Data inicial e Data final), Categoria,
+  Tipo, Severidade e Atende / Não Atende com a mesma posição, tamanho, campos e
+  interações.
+- Figma (`vwvcSDSdcyjKSAKTcREl2w`, página Decision): quadros `Apuração`
+  (`2:61`) e `Documentação` (`2:50`) com o menu novo (`135:89`, `135:105`) e a
+  pílula (`135:121`); o link antigo (`125:100`) saiu. PNG 4x (5120×2880) nos
+  fundos das duas páginas (mesmo recurso, Alongar, transparência 0%) e em
+  `Painéis\Decision\Assets\Layouts\`.
+- Power BI: os botões transparentes de navegação foram para cima das pílulas
+  novas, com a formatação dos botões do COI e o destino de cada um; o botão
+  Limpar filtros foi para x 1149, y 83, 119 × 31.
+
+### 90.2. Verificação
+
+Fotografia completa do modelo do PBIX novo reaberto comparada com a do PBIX da
+§89 (`painel-decision-atualizado-2026-12-09-v2.pbix`): **79 de 79 itens
+iguais** (tabelas, medidas, consultas, colunas calculadas e relações). Tela da
+Apuração conferida no Power BI Desktop: menu e pílula no padrão do COI,
+Período 09/12/2025 a 09/12/2026, 1500 analisados, 6 excedidos no FAIA e 6 no
+FARC, como antes.
+
+Limitação: os botões não foram clicados. No Power BI Desktop a ação de um botão
+pede Ctrl+clique, e o acionamento por UI Automation (sem mouse e teclado) só o
+seleciona. Ação e destino foram conferidos na configuração, não executados.
+
+### 90.3. Arquivos
+
+- Repositório: só este histórico.
+- PBIX novo (não versionado):
+  `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-09-v3.pbix`.
+  Os PBIX anteriores não foram alterados.
+- PBIP de trabalho: `pbix-trabalho-2026-12-08\Decision\pbip\`. Cópias antes
+  desta etapa: `paineis-backup-2026-12-09c\pbip-antes\Decision\` e
+  `paineis-backup-2026-12-09c\layouts-antes\Decision\`.
+- Nada publicado no Power BI Service nem trocado no SharePoint.
