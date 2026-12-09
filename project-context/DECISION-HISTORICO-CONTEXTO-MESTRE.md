@@ -25702,3 +25702,46 @@ novo; os 6 botões de navegação apontam para páginas existentes.
 
 Nenhuma publicação no Power BI Service e nenhuma troca das versões do
 SharePoint.
+
+## 89. 2026-12-09 (2ª) — Documentação centralizada no painel
+
+Etapa só visual. Nada mudou em SQL, `.m`, regras de FAIA, FARC, `Agendado` e
+`SOLN`, medidas, relações ou dados.
+
+### 89.1. O que mudou
+
+- **Documentação centralizada**, no padrão que a Virtual TI já usava: o bloco
+  externo de `powerbi/documentacao-powerbi-decision.html` passou de
+  `max-width:900px` (encostado à esquerda do quadro) para
+  `max-width:920px;margin:0 auto` (centralizado). Só essa declaração de CSS;
+  texto e regras da documentação não mudaram.
+- No Power BI, o mesmo HTML foi trocado na consulta `Documentacao` (texto fixo
+  no M, sem acesso a banco) e **só essa tabela** foi atualizada (XMLA, 3 s). A
+  `Consulta` **não** foi atualizada nem consultou o SQL Server; a janela
+  `Native Database Query` não entrou em jogo.
+- Figma, PNGs e demais visuais da Decision: sem mudança.
+
+### 89.2. Verificação dos dados
+
+Fotografia completa do modelo antes (PBIX `painel-decision-atualizado-2026-12-09.pbix`)
+e depois (PBIX novo reaberto): todas as tabelas (linhas e SHA-256 do conteúdo),
+todas as medidas (valor e expressão), consultas (SHA-256 da definição de cada
+partição), colunas calculadas e relações.
+
+| Item | Resultado |
+|---|---|
+| Itens comparados | 79 |
+| Iguais | 77 |
+| Diferentes | 2: consulta e tabela `Documentacao`, só a troca do CSS acima |
+| `Consulta` | 1500 linhas, 33 colunas, mesmo SHA-256 |
+| `Atualizacao` | igual (09/12/2026 13:24:17) |
+| Medidas | iguais: `Qtd SDM` 1500, `Qtd Primeiro Atendimento Excedido` 6, `Qtd Tempo Atendimento Excedido` 6 |
+| Consultas e relações | iguais (a de `Consulta`, `Atualizacao` e as 7 relações) |
+
+### 89.3. Arquivos
+
+- Repositório: `powerbi/documentacao-powerbi-decision.html` (1 linha).
+- PBIX novo (não versionado):
+  `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-09-v2.pbix`.
+  O PBIX da manhã (`...-2026-12-09.pbix`) não foi sobrescrito.
+- Cópia do PBIP antes desta etapa: `paineis-backup-2026-12-09b\pbip-antes\Decision\`.
