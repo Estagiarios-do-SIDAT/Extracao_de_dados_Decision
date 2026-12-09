@@ -25614,3 +25614,91 @@ os chamados (FARC, `Tempo Total Decision`, `Tempo Suspenso`, datas).
   (gerado), `docs/faia-farc-calculation.md` (seções 3 e 4), `README.md`,
   `powerbi/documentacao-powerbi-decision.html`, `powerbi/powerbi-query.md`,
   `support/consulta_logs_chamados_listados.sql` e `tools/*.ps1` (só o nome).
+
+## 88. 2026-12-09 — Padrão visual dos painéis (COI + Decision) e atualização do Power BI
+
+Sem mudança de regra: SQL, `.m` e regras de FAIA, FARC, `Agendado` e `SOLN`
+continuam as de `c59ab69` (§87). Esta etapa só corrigiu o visual e atualizou os
+dados do painel.
+
+### 88.1. Padrão visual adotado
+
+O layout de 2026-12-08 ficou parecido demais com o painel antigo da A2B
+(Protect4). O padrão passou a ser uma família visual única para os painéis
+Decision, Virtual TI, Protect4 e COI, sem exigir a mesma estrutura funcional:
+
+- **página inicial = referência COI (Início)**: identidade TCU no topo à
+  esquerda, cartão `Última atualização` no topo à direita (200×64, raio 15),
+  título DIN Bold 44 e subtítulo DIN Medium 16 centralizados, cartões de
+  navegação do COI (336×160, espaçamento 15, centrados) e rodapé com
+  `Unidade gestora: SIDAT` e `Fonte de dados: bdados-14r;mdb`. Um cartão por
+  página do painel (Decision: `Apuração` e `Documentação`);
+- **demais páginas = referência Decision (anterior a 2026-12-08), aproximada
+  da identidade COI**: menu superior em pílulas de altura 32 com larguras
+  numéricas fixas (Início 80, Apuração 92, Documentação 112; ativo e inativo
+  com a mesma largura e conteúdo centralizado — o tamanho automático causava
+  2 px de diferença entre ativo e inativo), título DIN Bold 30, subtítulo DIN
+  Medium 13, cartões `Filtros` (644×126) e `Visão geral` (569×126) e cartão
+  da tabela (1226×437), todos com raio 15, borda `#DCDCDC` e margens de 42;
+- **filtro de datas padronizado nos três painéis**: caixa azul `Período`
+  (`#E7F1F9`, rótulo `#1E2377`, raio 10) atrás dos campos de data
+  (`Data inicial` e `Data final`); a Protect4 usa a mesma caixa para o
+  `Ciclo de apuração`. Campos, períodos de cada fornecedor e interações não
+  mudaram.
+
+### 88.2. Figma (arquivo `vwvcSDSdcyjKSAKTcREl2w`, página Decision)
+
+Quadros refeitos com instâncias dos componentes do COI (Identidade, botões de
+navegação Ativo/Inativo, cartões de navegação) e dimensões numéricas
+explícitas: `Início` (`2:117`), `Apuração` (`2:61`), `Documentação` (`2:50`).
+O conteúdo anterior foi movido, sem apagar, para o quadro "Legado — layout
+anterior a 2026-12-09 (não exportar)". A página COI do Figma, o Power BI, os
+PNGs e o repositório do COI não foram alterados.
+
+Exportação PNG 4x (5120×2880) com só os elementos estáticos; substituídos em
+`Painéis\Decision\Assets\Layouts\`. Cópias anteriores em
+`paineis-backup-2026-12-09\layouts-antes\Decision\` (fora do repositório).
+
+### 88.3. Power BI
+
+- Fundos das páginas trocados pelos PNGs novos, com Ajuste de imagem
+  **Alongar** (`Fit`) e Transparência **0%**.
+- Os navegadores de página nativos saíram; a navegação passou a ser feita por
+  botões transparentes (ação `Navegação de página`) sobre os cartões e as
+  pílulas desenhados no PNG, como no COI. O indicador do topo e os cartões de
+  KPI foram reposicionados no novo desenho; segmentações, tabela e HTML da
+  documentação mantiveram campos, filtros e interações. O indicador
+  (`bookmark`) existente deixou de citar os visuais removidos.
+- Atualização completa via XMLA no Power BI Desktop (321 s), sem erro de carga,
+  relação ou medida. A janela `Native Database Query` não apareceu (consulta já
+  aprovada no arquivo), então nada foi aprovado nem cancelado. A leitura dos
+  feriados no SharePoint funcionou (a consulta falha sem ela).
+
+### 88.4. Validação
+
+Mesmo `SqlTexto` do `.m` versionado executado no SQL Server
+(`bdados-14r`/`mdb`, só leitura, 35 feriados de `docs/feriados.txt`) e
+comparado célula a célula com a tabela `Consulta` exportada do modelo por DAX:
+
+| Item | Resultado |
+|---|---|
+| Linhas | 1500 no Power BI = 1500 no SQL Server (eram 1501 em 2026-12-08: a janela de 12 meses andou) |
+| Colunas comparadas | 31 |
+| Células diferentes | 0 |
+| `Atualizacao` | 09/12/2026 13:24:17 |
+| `Documentacao` | 1 linha, HTML vigente (regras de `Agendado` e `SOLN` com evidência) |
+
+Páginas conferidas em captura: `Início` (cartões, última atualização, rodapé),
+`Apuração` (filtros na caixa azul, KPIs 1500 / 6 / 6, tabela) e
+`Documentação`. O PBIX reaberto mostrou os mesmos números (1500 linhas, mesma
+última atualização, documentação carregada) e as três páginas com o layout
+novo; os 6 botões de navegação apontam para páginas existentes.
+
+### 88.5. Arquivos gerados (não versionados)
+
+- PBIX: `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-09.pbix`;
+- PBIP de trabalho: `pbix-trabalho-2026-12-08\Decision\pbip\painel-decision.pbip`;
+- cópia do PBIP antes da etapa: `paineis-backup-2026-12-09\pbip-antes\Decision\`.
+
+Nenhuma publicação no Power BI Service e nenhuma troca das versões do
+SharePoint.
