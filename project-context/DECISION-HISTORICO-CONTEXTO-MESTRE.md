@@ -25853,3 +25853,143 @@ configuração.
 - Cópias antes desta etapa: `paineis-backup-2026-12-09d\pbip-antes\Decision\`
   e `paineis-backup-2026-12-09d\layouts-antes\Decision\`.
 - Nada publicado no Power BI Service nem trocado no SharePoint.
+
+## 92. 2026-12-10 — Auditoria de regressão das dez rodadas e colunas informativas de agendamento
+
+Auditoria só leitura das rodadas de 07/12 a 09/12 contra a linha de base
+`dea9ba8`, e inclusão de duas colunas informativas de agendamento, no mesmo
+critério adotado para a Virtual TI. Regras de FAIA, FARC, `Agendado` e `SOLN`
+inalteradas. Sem commit nesta etapa.
+
+### 92.1. Auditoria
+
+Mesma janela, mesmos parâmetros (`@HojeBrasil` = 09/12/2026, 12 e 240 meses)
+e mesmo calendário, comparação por SDM e coluna:
+
+| Comparação | 12 meses (1501) | Histórico (4485) |
+|---|---|---|
+| `dea9ba8` → `ace7dec` | 0 diferenças | 24 chamados com `Tempo Primeiro Atendimento` menor (desconto do "Agendado", §87); soma do FAIA 160,26 → 87,60; 19 passam a Atende; FARC igual |
+| `ace7dec` → esta etapa | 0 diferenças nas 31 colunas; 2 colunas novas | 0 diferenças nas 31 colunas; 2 colunas novas |
+
+Nenhum valor aumentou. Todas as mudanças de dados vieram da rodada de 08/12,
+que as pediu. Regressão funcional encontrada: a página ativa salva na rodada
+de 09/12 passou a ser a Apuração; voltou a ser o Início nesta etapa.
+
+### 92.2. Colunas novas
+
+| Coluna | `Sim` quando |
+|---|---|
+| `Agendamento na posse da Decision` | houve ao menos uma transição com destino "Agendado" gravada com o chamado na posse da Decision (entrada antes, no segundo estrito, sem saída entre a entrada e a transição) |
+| `Transferido à Decision em Agendado` | houve ao menos uma entrada vinda de outro grupo com o chamado em "Agendado" (status em vigor antes da transferência, ordem `system_time` e `act_log.id`, ou transição para "Agendado" no mesmo segundo da transferência) |
+
+Bloco [9.5] nas duas consultas (`consulta_faia_farc_painel.sql` e
+`consulta_faia_farc.sql`), com as linhas de grupo e status do motor; as
+colunas entram no fim (32 e 33) por `LEFT JOIN` de uma linha por chamado.
+Resultado: 12 meses, 22 `Sim` na primeira e nenhum na segunda; histórico,
+232 e 4 (1414808, 1415953, 1436801, 1647733). Nos chamados 1436801 e
+1647733 o trecho em "Agendado" antes da captura já é descontado desde a §87
+(0:40:33 → 0:00:00 e 49:11:07 → 0:00:00). Nos outros dois chamados, a
+entrada em "Agendado" não teve tempo antes da captura. O motor não precisou de
+correção. A consulta de referência (`consulta_faia_farc.sql`, 1284 linhas)
+foi executada antes e depois: 0 diferenças nas demais colunas, e as colunas
+novas iguais às do painel nos 1280 chamados em comum.
+
+### 92.3. Power BI
+
+PBIP de trabalho: duas colunas texto no modelo, partição `Consulta` com o `.m`
+regenerado por `tools/gerar_powerbi_m.ps1`, `Documentacao` com o HTML novo,
+tabela da Apuração com as duas colunas depois de `Indicador Reabertura`,
+página ativa Início. Atualização completa via XMLA; o diálogo de consulta
+nativa mostrou SQL idêntico ao validado (fonte `bdados-14r;mdb`) e só então
+foi aprovado. Contra o v4: 1500 → 1501 linhas (a janela andou um dia), **0
+células diferentes** nas 33 colunas anteriores; colunas novas iguais ao SQL;
+medidas e relações iguais. Tela: abre no Início, Apuração com 1501
+analisados, 6 excedidos no FAIA e 6 no FARC; os dois cabeçalhos novos numa
+linha. PBIX salvo e reaberto: 79 de 79 itens iguais ao modelo atualizado.
+
+### 92.4. Arquivos
+
+- Repositório: `queries/consulta_faia_farc_painel.sql`,
+  `queries/consulta_faia_farc.sql`, `powerbi/consulta_faia_farc_power_bi.m`,
+  `docs/faia-farc-calculation.md` (seção 3), `powerbi/powerbi-query.md`,
+  `powerbi/documentacao-powerbi-decision.html`, `README.md`, este histórico.
+- PBIX novo (não versionado):
+  `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-10-v5.pbix`.
+  Os PBIX anteriores não foram alterados.
+- Cópias antes desta etapa: `paineis-backup-2026-12-10\`.
+- Sem commit nem push; nada publicado no Power BI Service nem trocado no
+  SharePoint.
+
+## 93. 2026-12-10 (complementar) — remoção das colunas informativas de agendamento
+
+### 93.1. Pedido
+
+Remover da Decision as duas colunas informativas criadas na §92
+(`Agendamento na posse da Decision` e `Transferido à Decision em Agendado`):
+consultas, Power Query, modelo, visuais e documentação vigente, sem desfazer
+as correções funcionais de `Agendado` já validadas e sem mexer em FAIA, FARC,
+tempos, metas, fatores, posse/reposse, calendário, feriados e `SOLN`.
+
+### 93.2. O que foi feito
+
+O bloco [9.5] (`#AgInfo*_DEC`), as duas colunas do SELECT final e o
+`LEFT JOIN` eram exclusivamente informativos: nenhuma métrica os lia. As
+tabelas do desconto do `Agendado` no Tempo Primeiro Atendimento ([8.9.9] e
+[8.10]) não fazem parte do bloco e ficaram intactas. As duas consultas, o `.m`,
+`README.md`, `docs/faia-farc-calculation.md`, `powerbi/powerbi-query.md` e o
+HTML voltaram exatamente ao conteúdo do commit `ace7dec` (o diff da §92 nesses
+arquivos era só o acréscimo das colunas), com a mesma terminação de linha de
+cada arquivo. O `.m` é idêntico ao gerado por `tools/gerar_powerbi_m.ps1`.
+Este histórico mantém a §92 e recebe esta seção.
+
+### 93.3. Conferência
+
+Mesma janela (`@HojeBrasil` 09/12/2026, 12 e 240 meses), parâmetros e
+calendário: 1501 e 4485 chamados, **0 células diferentes** nas 33 colunas
+contra a §92 (só as duas colunas saíram) e 0 contra o `ace7dec`.
+
+Pergunta da rodada sobre a espera após reentrada: a `Data Captura` é a primeira
+ida para `Em andamento` depois da primeira entrada e o Tempo Primeiro
+Atendimento termina nela; reentradas posteriores em `Aguarda atendimento` não
+voltam ao primeiro atendimento. Nos dados reais, 11 de 12 chamados com
+reentrada em `Aguarda atendimento` depois da captura mantêm a primeira captura
+(o 1424884 nasceu na Decision e tem captura ainda anterior). Já no Tempo de
+Atendimento, `Aguarda atendimento` é status ativo na Decision (na Protect4 e na
+Virtual TI ele pausa): divergência registrada e preservada.
+
+### 93.4. Power BI
+
+PBIP: `Consulta.tmdl` (sem as duas colunas e com a partição do `.m`),
+`Documentacao.tmdl` e a tabela da Apuração voltaram ao conteúdo de antes da §92;
+`pages.json` mantido (abre no Início). Atualização completa via XMLA; não houve
+diálogo de consulta nativa porque o texto é idêntico ao do v4, já aprovado.
+Contra o v5: 1501 linhas, 33 colunas, 0 células diferentes; contra o v4: só a
+janela móvel de 12 meses andou, 0 células diferentes nos chamados comuns;
+consulta, documentação, medidas e relações iguais ao v4. PBIX salvo e
+reaberto: 79 de 79 itens iguais; abre no Início.
+
+### 93.5. Arquivos
+
+- Repositório: os arquivos da §92.4 voltaram ao `ace7dec`; só este histórico
+  fica alterado.
+- PBIX novo (não versionado):
+  `C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-10-v6.pbix`.
+- Cópias antes desta etapa: `paineis-backup-2026-12-10b\` (o
+  `paineis-backup-2026-12-10\` não foi alterado).
+- Sem commit nem push; nada publicado no Power BI Service nem trocado no
+  SharePoint.
+
+## 94. 2026-12-11 — Aprovação e versionamento
+
+O usuário aprovou os resultados da rodada complementar (§93): as duas colunas
+informativas de agendamento permanecem removidas da Decision, com todas as
+regras de cálculo validadas preservadas. Também confirmou, para a Virtual TI,
+a convenção das colunas informativas (agendamento no mesmo segundo da
+transferência pertence ao grupo de destino; "transferido em Agendado" exige
+`Agendado` num segundo anterior), que não se aplica à Decision.
+
+Painel definitivo:
+`C:\Users\X04758606161\Documents\FAIA FARC\Painéis\Decision\painel-decision-atualizado-2026-12-10-v6.pbix`.
+Relatórios e CSVs das auditorias de 2026-12-10, fora do Git e do SharePoint:
+`C:\Users\X04758606161\Documents\FAIA FARC\Documentos e Relatórios\Auditorias\2026-12-10\`.
+Nenhum cálculo foi alterado nesta etapa; COI intacto.
