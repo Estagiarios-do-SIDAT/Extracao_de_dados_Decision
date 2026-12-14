@@ -26052,6 +26052,10 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
 - **Reconciliação.** `tools/reconciliar_particoes.ps1`, cópia local do script da
   Protect4, testado neste PBIX.
 - **Novo PBIX:** `Painéis\Decision\painel-decision-atualizado-2026-12-14-v8-incremental.pbix`.
+- **Calendário (14/12/2026).** Sem portaria de 2027 publicada; nada cadastrado.
+  A Portaria-TCU nº 152/2026 (Dia do Servidor de 28/10 para 30/10/2026) ainda não
+  está no calendário: medido, 16 chamados mudariam de tempo, sem mudar FAIA, FARC
+  nem excedidos. Aguarda decisão do usuário.
 - **Versionamento.** Commit autorizado pelo usuário em 14/12/2026.
 - **Pendente:** publicação, partições no serviço, agendamento no fuso de
   Brasília e clique dos botões.
