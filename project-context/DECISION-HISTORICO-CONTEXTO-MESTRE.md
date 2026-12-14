@@ -26024,3 +26024,34 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
   24 × 24; em relação à v6 mudaram só o fundo da Apuração, o `visual.json` do
   botão e a página ativa ao abrir no Desktop (a página inicial continua Início).
 - Novo PBIX: `Painéis\Decision\painel-decision-atualizado-2026-12-11-v7.pbix`.
+
+## 96. 2026-12-14 — atualização incremental com a janela exata preservada
+
+- **Regra mantida.** A janela continua [hoje − 12 meses, amanhã), dia a dia, no
+  horário de Brasília, com o seletor de data. Ela não passou a começar no dia 1
+  e não ganhou dias a mais.
+- **Camadas.**
+  - Tabela física oculta `Consulta Particionada`: partições mensais pelo
+    encerramento total do chamado. Arquiva 13 meses e atualiza 3.
+  - Tabela calculada `Janela do Painel`: o mesmo cálculo da janela, em DAX.
+  - `Consulta` passou a ser uma tabela calculada, que filtra a física pela
+    janela.
+  - A margem da partição nunca chega às medidas, aos visuais, ao detalhe, às
+    exportações nem ao seletor.
+- **SQL.** A consulta lê só a interseção da partição com a janela. Datas fora da
+  janela são limitadas antes da conversão para epoch, para não estourar o
+  `DATEDIFF` depois de 2038.
+- **Removido.** As seis tabelas automáticas de data das colunas de `Consulta`.
+  Nenhum visual, medida ou marcador as usava.
+- **Validação.**
+  - Referência idêntica ao HEAD.
+  - A união das partições é igual à carga completa.
+  - Desktop igual ao SQL: 1 496 linhas e as medidas iguais.
+  - `EDATE` × SQL em 261 datas de borda, sem diferença.
+  - Simulação de 151 dias.
+- **Reconciliação.** `tools/reconciliar_particoes.ps1`, cópia local do script da
+  Protect4, testado neste PBIX.
+- **Novo PBIX:** `Painéis\Decision\painel-decision-atualizado-2026-12-14-v8-incremental.pbix`.
+- **Versionamento.** Commit autorizado pelo usuário em 14/12/2026.
+- **Pendente:** publicação, partições no serviço, agendamento no fuso de
+  Brasília e clique dos botões.

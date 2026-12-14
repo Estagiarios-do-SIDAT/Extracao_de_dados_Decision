@@ -49,6 +49,7 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 <ul style='margin-top:4px'>
 <li>O período <b>seleciona</b> quais chamados entram. Ele <b>não corta</b> os tempos: um chamado aberto antes da janela é calculado sobre a vida inteira.</li>
 <li>O primeiro mês e o mês corrente aparecem <b>parciais</b> ao agrupar por mês. Não é defeito.</li>
+<li>Desde a versão v8, os dados ficam em partições mensais (seção 10), e a janela acima é reaplicada no modelo a cada atualização. O período exibido é o mesmo.</li>
 </ul>
 
 <h2 style='font-size:16px;color:#0b3d6b;border-bottom:1px solid #d0d7de;padding-bottom:4px'>5. Regras de cálculo que valem a pena lembrar</h2>
@@ -141,6 +142,19 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 <li><b>nHR com casas decimais</b> — 1,50 e não 2.</li>
 <li><b>Tipos:</b> devem aparecer Incidente, Solicitação e Problema.</li>
 </ol>
+
+<h2 style='font-size:16px;color:#0b3d6b;border-bottom:1px solid #d0d7de;padding-bottom:4px'>10. Atualização incremental</h2>
+<table style='border-collapse:collapse;width:100%;margin:6px 0 10px 0'>
+<tr><td style='border:1px solid #d0d7de;padding:4px 6px;background:#f6f8fa;width:30%'><b>Consulta Particionada</b> (oculta)</td><td style='border:1px solid #d0d7de;padding:4px 6px'>Chamados por data de encerramento, uma partição por mês (horário do Brasil). Arquiva 13 meses e relê os 3 mais recentes.</td></tr>
+<tr><td style='border:1px solid #d0d7de;padding:4px 6px;background:#f6f8fa;width:30%'><b>Janela do Painel</b> (oculta)</td><td style='border:1px solid #d0d7de;padding:4px 6px'>Início e fim da janela, com a mesma fórmula do SQL: hoje (UTC − 3 h) menos 12 meses, até amanhã 00:00. Recalculada no fim de cada atualização.</td></tr>
+<tr><td style='border:1px solid #d0d7de;padding:4px 6px;background:#f6f8fa;width:30%'><b>Consulta</b> (visuais)</td><td style='border:1px solid #d0d7de;padding:4px 6px'>Só as linhas da tabela particionada dentro da janela. Mesmos nomes, medidas, seletor e exportação de antes.</td></tr>
+</table>
+<ul style='margin-top:4px'>
+<li>O 13º mês é margem física para o fuso do Service (UTC). <b>Nunca</b> aparece no painel.</li>
+<li>O SQL recebe os limites de cada partição como parâmetros e seleciona a interseção da partição com a janela.</li>
+<li>Partições com mais de 3 meses não são relidas. Reabertura, correção retroativa ou exclusão num chamado antigo só aparecem depois de uma <b>atualização completa</b>, que deve ser feita todo mês depois do fechamento e sempre que houver correção conhecida.</li>
+<li>Para mudar a cobertura, altere juntos o SQL, a tabela Janela do Painel e a política (seção 15 da documentação técnica).</li>
+</ul>
 
 <p style='margin-top:16px;color:#57606a;font-size:12px'>Documentação completa e histórico técnico ficam no repositório interno de manutenção da Decision, usado apenas pela equipe responsável pelo relatório.</p>
 </div>

@@ -21,6 +21,10 @@
 // Privacidade: SharePoint e SQL Server como Organizacional. Tudo fica num
 // unico passo (Fonte) para o firewall de privacidade avaliar as duas fontes na
 // mesma particao; nao separe os passos, senao volta o erro Formula.Firewall.
+//
+// Atualizacao incremental: este .m usa os parametros RangeStart e RangeEnd
+// (Gerenciar Parametros > Novo, tipo Data/Hora). Crie os dois ANTES de colar.
+// Coluna da particao: Data de Encerramento Total do Chamado.
 // =============================================================================
 let
     // ============================================================================
@@ -422,6 +426,35 @@ DECLARE @ToUTCExclusivo datetime2(0) = DATEADD(HOUR, @HorasBrasilParaUTC, @FimBr
 DECLARE @FromEpoch        int = DATEDIFF(SECOND, @Epoch, @FromUTC);
 DECLARE @ToEpochExclusivo int = DATEDIFF(SECOND, @Epoch, @ToUTCExclusivo);
 
+
+-- >>> PERIODO POWER BI --------------------------------------------------------
+-- Atualizacao incremental (powerbi/consulta_faia_farc_power_bi.m). Aqui fica
+-- comentado e nao e executado: tools/gerar_powerbi_m.ps1 tira o bloco
+-- PERIODO REFERENCIA acima e ativa este. O Power BI executa a consulta uma vez
+-- por particao mensal e informa @RangeStart e @RangeEnd (parametros RangeStart
+-- e RangeEnd, horario do Brasil, semiabertos), pela data de encerramento total.
+-- A selecao e a intersecao da particao com a janela movel acima, calculada na
+-- hora da atualizacao. A janela exibida no painel NAO sai daqui: as particoes
+-- antigas nao sao reconsultadas, entao o modelo reaplica a mesma janela
+-- (tabela calculada 'Janela do Painel', com a mesma formula) sobre a tabela
+-- fisica. Ver powerbi/powerbi-query.md, ""Atualizacao incremental"".
+-- COLUNA DA PARTICAO: Data de Encerramento Total do Chamado
+DECLARE @ParticaoInicio datetime2(0) = CONVERT(datetime2(0), @RangeStart);
+DECLARE @ParticaoFim    datetime2(0) = CONVERT(datetime2(0), @RangeEnd);
+-- <<< PERIODO POWER BI --------------------------------------------------------
+
+-- Selecao por close_date: janela movel, intersectada com a particao quando
+-- houver. Sem particao (referencia) fica exatamente a janela. A comparacao e
+-- feita em data/hora e os limites ficam presos a janela antes de virar epoch
+-- (int): particao alem de 2038 nao estoura o DATEDIFF, so sai vazia.
+DECLARE @SelecaoInicio datetime2(0) = @InicioBrasil;
+DECLARE @SelecaoFim    datetime2(0) = @FimBrasilExclusivo;
+IF @ParticaoInicio > @SelecaoInicio SET @SelecaoInicio = @ParticaoInicio;
+IF @ParticaoFim    < @SelecaoFim    SET @SelecaoFim    = @ParticaoFim;
+IF @SelecaoFim < @SelecaoInicio SET @SelecaoInicio = @SelecaoFim;
+DECLARE @SelecaoInicioEpoch int = DATEDIFF(SECOND, @Epoch, DATEADD(HOUR, @HorasBrasilParaUTC, @SelecaoInicio));
+DECLARE @SelecaoFimEpoch    int = DATEDIFF(SECOND, @Epoch, DATEADD(HOUR, @HorasBrasilParaUTC, @SelecaoFim));
+
 -- Janela comercial usada nos SLAs comerciais dos dois indicadores.
 DECLARE @HoraInicioComercial int = 8;
 DECLARE @HoraFimComercial    int = 20;
@@ -755,8 +788,8 @@ SELECT
 INTO #CRPeriodo_DEC
 FROM dbo.call_req AS r
 WHERE r.close_date IS NOT NULL
-  AND r.close_date >= @FromEpoch
-  AND r.close_date <  @ToEpochExclusivo;
+  AND r.close_date >= @SelecaoInicioEpoch
+  AND r.close_date <  @SelecaoFimEpoch;
 
 CREATE UNIQUE CLUSTERED INDEX IX_CRPeriodo_DEC_id ON #CRPeriodo_DEC(id);
 CREATE INDEX IX_CRPeriodo_DEC_persid ON #CRPeriodo_DEC(persid);
@@ -4819,7 +4852,17 @@ SELECT *
 FROM #ResultadoFAIAFARC_DEC
 ORDER BY [Data de Encerramento Total do Chamado] ASC, [SDM] ASC;
 ",
-            Resultado = Value.NativeQuery(Sql.Database("bdados-14r", "mdb"), SqlTexto, [Feriados = FeriadosJson], [EnableFolding = false])
+            // ---- Particao (atualizacao incremental) --------------------------
+            // RangeStart e RangeEnd sao os parametros do Power BI (DateTime,
+            // horario de Brasilia). O Power BI troca os valores a cada particao;
+            // no Desktop, valem os valores dos parametros.
+            ParticaoInicio = RangeStart,
+            ParticaoFim = RangeEnd,
+            Consulta = Value.NativeQuery(Sql.Database("bdados-14r", "mdb"), SqlTexto, [Feriados = FeriadosJson, RangeStart = ParticaoInicio, RangeEnd = ParticaoFim], [EnableFolding = false]),
+            // O SQL ja filtra pela particao; este filtro, semiaberto e na mesma
+            // coluna (data ou data/hora), garante que nenhuma linha fique em duas
+            // particoes.
+            Resultado = Table.SelectRows(Consulta, each DateTime.From([#"Data de Encerramento Total do Chamado"]) >= ParticaoInicio and DateTime.From([#"Data de Encerramento Total do Chamado"]) < ParticaoFim)
         in
             Resultado
 in
