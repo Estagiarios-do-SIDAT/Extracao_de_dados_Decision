@@ -14,17 +14,19 @@ Este repositório atende **somente a Decision**. COI e Protect4 têm repositóri
 │   ├── consulta_faia_farc.sql              consulta de referência: FAIA e FARC, uma linha por chamado
 │   └── consulta_faia_farc_painel.sql       consulta de referência do painel (fonte do .m; últimos 12 meses)
 ├── powerbi/
-│   ├── consulta_faia_farc_power_bi.m       A consulta do painel (Power Query M, única): feriados do SharePoint + SQL
-│   ├── powerbi-query.md                    documentação do painel: período, manutenção, saída, SharePoint
+│   ├── consulta_faia_farc_power_bi.m       A consulta do painel (Power Query M, única): calendário FeriadosTCU + SQL
+│   ├── FeriadosTCU.m                       calendário de feriados (cópia da consulta FeriadosTCU do PBIX)
+│   ├── powerbi-query.md                    documentação do painel: período, manutenção, saída, feriados, carga completa
 │   └── documentacao-powerbi-decision.html  leitura dentro do painel (visual HTML Content)
 ├── tools/
-│   ├── executar_consulta.ps1               executa queries/ com os feriados do arquivo
+│   ├── executar_consulta.ps1               executa queries/ com os feriados de powerbi/FeriadosTCU.m
 │   ├── gerar_powerbi_m.ps1                 gera powerbi/*.m a partir do SQL de referência do painel
-│   ├── verificar_feriados.ps1              valida o arquivo e a sincronia dos repositórios
-│   └── feriados.ps1                        leitura e validação do arquivo (uso interno)
+│   ├── atualizar_calendario_sql.ps1        copia o calendário para o bloco CALENDARIO PADRAO dos SQL
+│   ├── verificar_feriados.ps1              valida o calendário e a sincronia dos repositórios
+│   └── feriados.ps1                        leitura e validação do calendário (uso interno)
 ├── docs/
 │   ├── faia-farc-calculation.md            como cada coluna é calculada
-│   └── feriados.txt                        calendário de feriados e pontos facultativos (igual na Virtual TI, Decision e Protect4)
+│   └── historico/                          textos substituídos (SharePoint, incremental) e o feriados.txt antigo
 ├── analysis/
 │   └── planilhas de comparação por ciclo de validação
 ├── logs/
@@ -87,7 +89,7 @@ A Decision tem **duas** consultas, com a mesma regra de cálculo e finalidades d
 | [`queries/consulta_faia_farc.sql`](queries/consulta_faia_farc.sql) | Execução e análise pontual. É a **referência funcional** | Digitado à mão |
 | [`queries/consulta_faia_farc_painel.sql`](queries/consulta_faia_farc_painel.sql) | Consulta de referência do painel: o SQL que a consulta do Power BI executa. Fonte do `.m` e usada em testes | **Automático** |
 
-A **única** consulta do Power BI é [`powerbi/consulta_faia_farc_power_bi.m`](powerbi/consulta_faia_farc_power_bi.m), gerada de `queries/consulta_faia_farc_painel.sql` pelo `tools/gerar_powerbi_m.ps1`. O SQL não se cola no Power BI. O `.m` lê o `feriados.txt` pelo conector `SharePoint.Files` (Conta organizacional, site fixo). A única configuração é `SharePointFeriadosLink`, no topo do `.m`: o link do arquivo copiado do SharePoint, de onde saem a pasta e o nome.
+A **única** consulta do Power BI é [`powerbi/consulta_faia_farc_power_bi.m`](powerbi/consulta_faia_farc_power_bi.m), gerada de `queries/consulta_faia_farc_painel.sql` pelo `tools/gerar_powerbi_m.ps1`. O SQL não se cola no Power BI. O `.m` lê o calendário da consulta `FeriadosTCU` do mesmo PBIX (Consulta Nula, não carregada) e o envia ao SQL no parâmetro `@Feriados`. Não há arquivo, SharePoint nem credencial de calendário. Desde 15/12/2026 não há atualização incremental: cada atualização carrega a janela inteira ([seção 15](powerbi/powerbi-query.md#15-carga-completa-sem-atualização-incremental)).
 
 A versão do Power BI carrega sempre os **últimos 12 meses até hoje**, pela data de encerramento do chamado. Não há data para editar: a janela é recalculada a cada atualização do painel. Para aumentar ou reduzir a cobertura, altera-se um único número — `@CoberturaMeses`, na primeira instrução do SQL. O passo a passo, inclusive para atualizar feriados, está em [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md#5-período-da-consulta).
 
@@ -98,7 +100,7 @@ A documentação fica em `docs/` (regras e cálculo) e em `powerbi/` (painel):
 | Documento | O que explica |
 |---|---|
 | [`docs/faia-farc-calculation.md`](docs/faia-farc-calculation.md) | Como cada coluna é calculada, em linguagem simples |
-| [`docs/feriados.txt`](docs/feriados.txt) | O calendário de feriados e pontos facultativos do TCU, em texto simples (`DD-MM` fixos, `DD-MM-AAAA` por ano), igual na Virtual TI, Decision e Protect4 |
+| [`powerbi/FeriadosTCU.m`](powerbi/FeriadosTCU.m) | O calendário de feriados e pontos facultativos do TCU (cópia da consulta `FeriadosTCU` do PBIX), em texto simples (`DD-MM` fixos, `DD-MM-AAAA` por ano); o mesmo calendário da Virtual TI, A2B e Protect4, com uma cópia em cada PBIX |
 | [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md) | A versão do painel: arquitetura, janela móvel, manutenção de cobertura e de feriados, desempenho e as particularidades da coluna `Data de Encerramento Decision` |
 | [`powerbi/documentacao-powerbi-decision.html`](powerbi/documentacao-powerbi-decision.html) | A mesma documentação do painel, em HTML, para exibir no visual **HTML Content** do Power BI. Deriva de `powerbi-query.md` e não pode contradizê-lo |
 
@@ -124,12 +126,13 @@ Essas consultas não calculam FAIA nem FARC. Elas servem para investigar chamado
 1. Abra o arquivo SQL do fornecedor e indicador desejado.
 2. Ajuste o período de apuração nos parâmetros de data.
 3. Mantenha `@MostrarDiagnostico = 0` para uso normal no relatório.
-4. Execute pelo script, que lê os feriados de `docs/feriados.txt` e já grava
+4. Execute pelo script, que lê os feriados de `powerbi/FeriadosTCU.m` e já grava
    o resultado em CSV:
    `.\tools\executar_consulta.ps1 -Consulta .\queries\consulta_faia_farc.sql -Saida C:\temp\decision`
    (para usar o SSMS: `-GerarSql C:\temp\decision_ssms.sql` gera uma cópia com
-   os feriados declarados). Aberto direto no SSMS, sem o script, o arquivo falha
-   com *Must declare the scalar variable "@Feriados"*.
+   os feriados declarados). Aberto direto no SSMS, sem o script, o arquivo roda
+   com o calendário do bloco `CALENDARIO PADRAO` (cópia de
+   `powerbi/FeriadosTCU.m`, gravada por `tools/atualizar_calendario_sql.ps1`).
 5. Abra o resultado exportado.
 6. Compare com os arquivos recebidos do fornecedor.
 7. Salve a análise na pasta `analysis/` correspondente.
@@ -153,7 +156,7 @@ DECLARE @MostrarDiagnostico bit = 0
 **Consulta do Power BI** (`powerbi/consulta_faia_farc_power_bi.m`, que executa `queries/consulta_faia_farc_painel.sql`):
 
 - `@CoberturaMeses` — cobertura da janela em meses, padrão `12`. É o único parâmetro de período.
-- Feriados e pontos facultativos: vêm do **arquivo de feriados**, e não do SQL. No painel, o `.m` lê o `feriados.txt` no SharePoint a cada atualização e o envia ao SQL no parâmetro `@Feriados`; nas consultas de `queries/`, o `tools/executar_consulta.ps1` faz o mesmo com `docs/feriados.txt`. Para incluir um feriado basta editar o arquivo no SharePoint e salvar: não se muda o SQL nem se republica o relatório. As datas vêm **somente** das portarias do TCU que definem o expediente de cada ano e das que as alteram. Regras de preenchimento no próprio [`docs/feriados.txt`](docs/feriados.txt); SharePoint, privacidade e gateway em [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md#14-feriados-e-sharepoint).
+- Feriados e pontos facultativos: vêm da consulta **`FeriadosTCU`** do PBIX. A cada atualização, o `.m` lê esse texto e o envia ao SQL no parâmetro `@Feriados`; nas consultas de `queries/`, o `tools/executar_consulta.ps1` faz o mesmo com `powerbi/FeriadosTCU.m`. Para incluir um feriado: alterar a consulta `FeriadosTCU` no Power BI Desktop, atualizar e salvar o PBIX (no Service, vale depois de publicar o PBIX); depois copiar para `powerbi/FeriadosTCU.m` e rodar `tools/atualizar_calendario_sql.ps1`. As datas vêm **somente** das portarias do TCU que definem o expediente de cada ano e das que as alteram. Regras e passo a passo em [`powerbi/powerbi-query.md`](powerbi/powerbi-query.md#14-feriados-no-painel-feriadostcu).
 
 ## Fluxo de validação
 
@@ -169,7 +172,7 @@ As planilhas de análise servem para registrar se os resultados da consulta bate
 
 - `queries/`: consultas de referência da Decision (a manual e a do painel).
 - `powerbi/`: a consulta do painel (`.m`) e a documentação do painel, inclusive a versão HTML.
-- `docs/`: explicações das regras e dos cálculos, e o calendário `feriados.txt`.
+- `docs/`: explicações das regras e dos cálculos; `docs/historico/` guarda textos substituídos e o `feriados.txt` antigo.
 - `analysis/` e `logs/`: arquivos de comparação e validação.
 - `project-context/`: Histórico Mestre da Decision.
 - `support/`: consultas auxiliares.

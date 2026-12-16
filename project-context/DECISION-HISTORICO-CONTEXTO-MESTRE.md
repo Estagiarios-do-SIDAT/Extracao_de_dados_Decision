@@ -26059,3 +26059,13 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
 - **Versionamento.** Commit autorizado pelo usuário em 14/12/2026.
 - **Pendente:** publicação, partições no serviço, agendamento no fuso de
   Brasília e clique dos botões.
+
+## 97. 2026-12-15 — carga completa (sem atualização incremental) e feriados no PBIX
+
+- **Incremental removido.** Sem política de atualização, sem `RangeStart`/`RangeEnd`, uma partição de importação por tabela. Janela: [hoje − 12 meses, amanhã), horário de Brasília, pela data de encerramento. Medidas, relações, colunas, `lineageTag`, formatos, indicadores e a interface do painel preservados. Texto anterior em `docs/historico/atualizacao-incremental-ate-2026-12-15.md`.
+- **Conferência local (Desktop, atualização convencional, sem XMLA/TMSL).** `Consulta` 1.501 linhas, igual ao SQL executado à parte (31 colunas comuns); cerca de 100 s de carga depois da aprovação da consulta nativa. PBIX reaberto: sem política.
+- **PBIX:** `Painéis/Decision/painel-decision-carga-completa-sem-incremental-2026-12-15.pbix` (o `painel-decision.pbix` anterior não foi alterado).
+- **Feriados no PBIX (FeriadosTCU).** O calendário saiu do SharePoint: cada PBIX tem a consulta Nula `FeriadosTCU` (não carregada) com o texto do calendário, enviado ao SQL no parâmetro `@Feriados`. Nenhuma consulta lê arquivo, pasta, SharePoint ou endereço web. Cópia versionada em `powerbi/FeriadosTCU.m`; os SQL de `queries/` têm o bloco `CALENDARIO PADRAO` (cópia para execução avulsa no SSMS, gravada por `tools/atualizar_calendario_sql.ps1`). `docs/feriados.txt` e o texto do SharePoint foram para `docs/historico/`. Calendário sem alteração de datas: a divergência da Portaria-TCU nº 152/2026 (28/10 → 30/10) e a falta de 2027–2028 continuam pendentes de decisão.
+- **Equivalência.** Consulta antiga × nova (parâmetro) × avulsa (bloco embutido): iguais.
+- **Testes do calendário (cópias fora do repositório, na Virtual TI).** Acrescentar um dia útil mudou só horas do Horário TCU (13 chamados, nenhum 24x7); retirar um dia mudou 2 chamados, só no Horário TCU; data inválida, repetida, seção desconhecida, calendário sem datas e arquivo ausente param com a linha do problema; num PBIP de teste, data inválida em `FeriadosTCU` falhou a atualização antes de consultar o banco. Nenhuma data de teste ficou em PBIX, SQL ou repositório.
+- **Republicação no Service:** roteiro documentado em `powerbi/powerbi-query.md`; **não executada**.

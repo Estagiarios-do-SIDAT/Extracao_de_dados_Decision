@@ -19,7 +19,7 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 </ul>
 
 <h2 style='font-size:16px;color:#0b3d6b;border-bottom:1px solid #d0d7de;padding-bottom:4px'>2. De onde vêm os dados</h2>
-<p>Base <b>mdb</b> do CA Service Desk Manager, lida <b>somente para leitura</b>. O SQL roda no SQL Server; o Power BI apenas envia o texto, com a lista de feriados lida do arquivo de feriados no SharePoint, e importa o resultado.</p>
+<p>Base <b>mdb</b> do CA Service Desk Manager, lida <b>somente para leitura</b>. O SQL roda no SQL Server; o Power BI apenas envia o texto, com a lista de feriados lida da consulta <b>FeriadosTCU</b> do próprio arquivo, e importa o resultado.</p>
 <table style='border-collapse:collapse;width:100%;margin:6px 0 10px 0'>
 <tr style='background:#f6f8fa'><th style='text-align:left;border:1px solid #d0d7de;padding:4px 6px'>Tabela</th><th style='text-align:left;border:1px solid #d0d7de;padding:4px 6px'>Papel</th></tr>
 <tr><td style='border:1px solid #d0d7de;padding:4px 6px'>call_req</td><td style='border:1px solid #d0d7de;padding:4px 6px'>O chamado: tipo, severidade, status, categoria, abertura, fechamento</td></tr>
@@ -94,7 +94,7 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 <p>É o <b>único</b> número que muda. Nenhuma regra depende dele.</p>
 
 <h3 style='font-size:14px;margin:10px 0 4px 0'>Atualizar feriados e pontos facultativos</h3>
-<p>Ficam no <b>calendário</b> (feriados.txt), no SharePoint, e <b>não no SQL</b>. O painel lê o arquivo a cada atualização. É o calendário do TCU, o mesmo da Virtual TI e da Protect4. Texto simples, em seções, uma data por linha:</p>
+<p>Ficam na consulta <b>FeriadosTCU</b>, dentro do próprio painel, e <b>não no SQL</b>. Nenhuma consulta lê arquivo, SharePoint ou endereço web. O painel lê o calendário a cada atualização. É o calendário do TCU, o mesmo da Virtual TI, da A2B e da Protect4 (cada painel tem a sua cópia). Texto simples, em seções, uma data por linha:</p>
 <ul style='margin-top:4px'>
 <li><b>DD-MM</b>, na seção Feriados Fixos — feriados nacionais que caem no mesmo dia todo ano; cadastrados uma vez, valem todo ano. Ex.: 25-12</li>
 <li><b>DD-MM-AAAA</b>, na seção Feriados móveis/diferenciados e pontos facultativos — todas as datas de um ano: a Paixão de Cristo (feriado nacional) e os pontos facultativos (Carnaval, Quarta-Feira de Cinzas, Corpus Christi, emendas e vésperas), juntos porque têm o mesmo efeito no cálculo; a classificação segue a Portaria. Ex.: 21-11-2025</li>
@@ -107,10 +107,11 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 <tr><td style='border:1px solid #d0d7de;padding:4px 8px'>2026</td><td style='border:1px solid #d0d7de;padding:4px 8px'>Portaria-TCU nº 1, de 08/01/2026</td><td style='border:1px solid #d0d7de;padding:4px 8px'>nº 93 de 2026</td></tr>
 </table>
 <ol style='margin-top:4px'>
-<li>Abra o <b>feriados.txt</b> no SharePoint e adicione, corrija ou apague a data na seção certa.</li>
-<li>Salve. A próxima atualização do painel já usa a lista nova: não é preciso mudar o SQL nem republicar o relatório.</li>
-<li>Mantenha igual a cópia docs/feriados.txt dos repositórios Virtual TI, Decision e Protect4, usada pela consulta de referência.</li>
-<li>Data inválida, repetida ou fora do formato, ou arquivo inacessível <b>falham a atualização</b> com mensagem; o painel nunca é calculado sem feriados.</li>
+<li>Página Inicial › <b>Transformar dados</b> › consulta <b>FeriadosTCU</b> › <b>Editor Avançado</b>.</li>
+<li>No texto entre aspas de <b>Calendario</b>, adicione, corrija ou apague a data na seção certa (ou cole o calendário inteiro, já conferido). Não apague as aspas nem o <b>let</b>/<b>in</b>.</li>
+<li><b>Concluído</b> › <b>Fechar e aplicar</b> › <b>Atualizar</b> › salve o arquivo. Não é preciso mudar o SQL.</li>
+<li>Mantenha igual o calendário dos quatro painéis (Virtual TI, Decision, A2B e Protect4) e o arquivo powerbi/FeriadosTCU.m dos repositórios.</li>
+<li>Data inválida, repetida ou fora do formato, ou calendário vazio <b>falham a atualização</b> com mensagem; o painel nunca é calculado sem feriados.</li>
 </ol>
 <p><b>Efeito:</b> o dia cadastrado deixa de contar como tempo <b>comercial</b> — metas P3 a P5 de FAIA e FARC, início da contagem quando a abertura cai em feriado, motor das rotinas e tempo suspenso do FARC. Metas em tempo corrido não mudam. Os valores só mudam depois de atualizar, e podem mudar para chamados já carregados cuja vida passe pela data.</p>
 
@@ -130,7 +131,7 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 </div>
 <ul style='margin-top:4px'>
 <li><b>O período é uma janela móvel</b>, recalculada a cada atualização. Trocar @CoberturaMeses muda quantos meses ela cobre; datas fixas descaracterizam a regra.</li>
-<li>O <b>arquivo de feriados</b> é lido no SharePoint pelo conector SharePoint.Files, com <b>Conta organizacional</b>, num site fixo. A única configuração é <b>SharePointFeriadosLink</b>, no início da consulta M: o link do feriados.txt copiado do SharePoint, de onde saem a pasta e o nome (o link não é aberto). A consulta exige exatamente um arquivo com esse nome nessa pasta. O conteúdo do arquivo se edita direto no SharePoint, sem mexer na consulta; publicar no repositório não atualiza o SharePoint.</li>
+<li>O <b>calendário de feriados</b> é a consulta <b>FeriadosTCU</b> (Consulta Nula, não carregada no modelo). A consulta da Decision a lê, valida e envia a lista ao SQL como parâmetro. Não há conexão com SharePoint nem credencial de arquivo.</li>
 <li>A consulta fica incorporada ao relatório: a alteração vale na próxima atualização. Há um repositório interno, de versionamento e manutenção técnica, mantido pela equipe responsável.</li>
 </ul>
 
@@ -143,17 +144,12 @@ Sem aspas duplas neste arquivo: pode ser colado dentro de uma medida DAX. -->
 <li><b>Tipos:</b> devem aparecer Incidente, Solicitação e Problema.</li>
 </ol>
 
-<h2 style='font-size:16px;color:#0b3d6b;border-bottom:1px solid #d0d7de;padding-bottom:4px'>10. Atualização incremental</h2>
-<table style='border-collapse:collapse;width:100%;margin:6px 0 10px 0'>
-<tr><td style='border:1px solid #d0d7de;padding:4px 6px;background:#f6f8fa;width:30%'><b>Consulta Particionada</b> (oculta)</td><td style='border:1px solid #d0d7de;padding:4px 6px'>Chamados por data de encerramento, uma partição por mês (horário do Brasil). Arquiva 13 meses e relê os 3 mais recentes.</td></tr>
-<tr><td style='border:1px solid #d0d7de;padding:4px 6px;background:#f6f8fa;width:30%'><b>Janela do Painel</b> (oculta)</td><td style='border:1px solid #d0d7de;padding:4px 6px'>Início e fim da janela, com a mesma fórmula do SQL: hoje (UTC − 3 h) menos 12 meses, até amanhã 00:00. Recalculada no fim de cada atualização.</td></tr>
-<tr><td style='border:1px solid #d0d7de;padding:4px 6px;background:#f6f8fa;width:30%'><b>Consulta</b> (visuais)</td><td style='border:1px solid #d0d7de;padding:4px 6px'>Só as linhas da tabela particionada dentro da janela. Mesmos nomes, medidas, seletor e exportação de antes.</td></tr>
-</table>
+<h2 style='font-size:16px;color:#0b3d6b;border-bottom:1px solid #d0d7de;padding-bottom:4px'>10. Carga completa</h2>
 <ul style='margin-top:4px'>
-<li>O 13º mês é margem física para o fuso do Service (UTC). <b>Nunca</b> aparece no painel.</li>
-<li>O SQL recebe os limites de cada partição como parâmetros e seleciona a interseção da partição com a janela.</li>
-<li>Partições com mais de 3 meses não são relidas. Reabertura, correção retroativa ou exclusão num chamado antigo só aparecem depois de uma <b>atualização completa</b>, que deve ser feita todo mês depois do fechamento e sempre que houver correção conhecida.</li>
-<li>Para mudar a cobertura, altere juntos o SQL, a tabela Janela do Painel e a política (seção 15 da documentação técnica).</li>
+<li>Desde 15/12/2026 o painel <b>não usa atualização incremental</b>: a cada atualização a tabela <b>Consulta</b> é lida inteira, com a janela do SQL (hoje menos 12 meses até amanhã 00:00, horário de Brasília). Assim o arquivo completo do painel pode ser baixado do Serviço.</li>
+<li>Uma tabela, uma partição, sem parâmetros RangeStart/RangeEnd. Nomes de colunas, medidas, filtros e exportação são os mesmos de antes.</li>
+<li>Reabertura, correção retroativa ou exclusão de um chamado aparecem na próxima atualização.</li>
+<li>Para mudar a cobertura, troque só @CoberturaMeses (seção 7).</li>
 </ul>
 
 <p style='margin-top:16px;color:#57606a;font-size:12px'>Documentação completa e histórico técnico ficam no repositório interno de manutenção da Decision, usado apenas pela equipe responsável pelo relatório.</p>
