@@ -26069,3 +26069,11 @@ Nenhum cálculo foi alterado nesta etapa; COI intacto.
 - **Equivalência.** Consulta antiga × nova (parâmetro) × avulsa (bloco embutido): iguais.
 - **Testes do calendário (cópias fora do repositório, na Virtual TI).** Acrescentar um dia útil mudou só horas do Horário TCU (13 chamados, nenhum 24x7); retirar um dia mudou 2 chamados, só no Horário TCU; data inválida, repetida, seção desconhecida, calendário sem datas e arquivo ausente param com a linha do problema; num PBIP de teste, data inválida em `FeriadosTCU` falhou a atualização antes de consultar o banco. Nenhuma data de teste ficou em PBIX, SQL ou repositório.
 - **Republicação no Service:** roteiro documentado em `powerbi/powerbi-query.md`; **não executada**.
+
+## 98. 2026-12-29 — publicação no Power BI Service
+
+- **Unidade - SETID / SIDAT:** já estava igual ao arquivo local; não foi republicado.
+- **Meu workspace:** não existia; criado como `painel-decision`, a partir de `painel-decision.pbix` (SHA-256 `aefa37af`).
+- **Conferência:** relatório aberto no Service; download completo do `.pbix` testado e igual ao arquivo local em definições de relatório, modelo e dados. Sem incremental e sem relatório duplicado.
+- **Configurações:** nenhuma alteração em agendamento, conexões, permissões ou nomes. A atualização agendada é responsabilidade de outra equipe.
+- **Evidências:** fora do Git, em `Documentos e Relatórios/Auditorias/2026-12-29/publicacao-service/`.
